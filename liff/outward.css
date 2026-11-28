@@ -1,0 +1,10 @@
+/* ?view=outward — the owner's manage page of a 對外官方帳號 (secretary palette). */
+body.outward .card h3 { margin: 0 0 6px; color: #2b2a4a; }
+body.outward .card .btn { margin-top: 10px; }
+body.outward .card.paused { background: #fff6e0; border: 2px solid #ffc53d; }
+body.outward .card.paused h3 { color: #8a5a00; }
+body.outward .row { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+body.outward .row input[type='checkbox'] { width: 22px; height: 22px; flex: none; }
+body.outward .btn.step { width: 44px; min-height: 44px; margin-top: 0; padding: 0; font-size: 20px; }
+body.outward .cap { min-width: 2ch; text-align: center; font-size: 22px; font-weight: 700; color: #5866d6; }
+body.outward .ok { color: #2f8f72; margin: 0; }

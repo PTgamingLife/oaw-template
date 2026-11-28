@@ -22,6 +22,6 @@ export function pairNotice(peerLabel: unknown) {
   const name = typeof peerLabel === 'string' && peerLabel.trim() ? peerLabel.trim().slice(0, 20) : '另一個帳號';
   return {
     title: '🔗 兩個帳號已連結',
-    body: `這個帳號已經和你的「${name}」連結，不用輸入配對碼。之後對方整理好的內容會送到這裡；可以到「跨帳號連結」調整要傳出、接收的內容。`,
+    body: `這個帳號已經和你的「${name}」連結，不用輸入配對碼。之後對外官方帳號的重要通知（例如顧客想找真人）會送到你的 AI 秘書。`,
   };
 }
