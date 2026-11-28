@@ -107,8 +107,12 @@ export async function loadDaily(): Promise<Daily | null> {
  * account runs none of the secretary's routines. A database without the column yet says false.
  */
 export async function outwardSaved() {
+  return Boolean(await outwardRow());
+}
+/** The saved outward settings as stored (null on any other account). */
+export async function outwardRow(): Promise<Record<string, unknown> | null> {
   const { data } = await db.from(T('owner')).select('outward').eq('id', 1).maybeSingle();
-  return Boolean(data?.outward);
+  return data?.outward && typeof data.outward === 'object' ? data.outward : null;
 }
 
 export async function upsertMember(userId: string, displayName: string) {

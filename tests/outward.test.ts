@@ -7,17 +7,24 @@ import {
   humanNotice,
   ownerPasses,
   wantsHuman,
+  bump,
+  cleanTally,
+  digestText,
+  hasActivity,
+  splitFeed,
+  DIGEST_MARK,
 } from '../template/supabase/functions/_shared/outward-model.ts';
 import { cronJobs } from '../template/supabase/functions/_shared/orb-logic.ts';
 import { pairNotice } from '../template/supabase/functions/_shared/pair-model.ts';
 
 test('outward settings: AI on and 5 replies a day by default; the limit stays within 1–20', () => {
-  assert.deepEqual(cleanOutward(null), { ai: true, cap: 5, notifyHuman: true, notifyCap: true });
-  assert.deepEqual(cleanOutward({ ai: false, cap: 12, notifyHuman: false, notifyCap: false }), {
+  assert.deepEqual(cleanOutward(null), { ai: true, cap: 5, notifyHuman: true, notifyCap: true, digest: true });
+  assert.deepEqual(cleanOutward({ ai: false, cap: 12, notifyHuman: false, notifyCap: false, digest: false }), {
     ai: false,
     cap: 12,
     notifyHuman: false,
     notifyCap: false,
+    digest: false,
   });
   // Settings saved before the notice switches existed keep both notices on.
   assert.equal(cleanOutward({ ai: true, cap: 5 }).notifyCap, true);
@@ -53,4 +60,47 @@ test('the pairing notice no longer points at a page that is not open yet', () =>
 
 test('cronJobs still schedules the secretary routines (an outward account passes no jobs at all)', () => {
   assert.ok(cronJobs([], null).some((j) => j.name === 'digest'));
+});
+
+test('the nightly summary counts what happened and names who asked for a person', () => {
+  let t = cleanTally(null);
+  assert.equal(hasActivity(t), false);
+  t = bump(t, 'friends');
+  for (let i = 0; i < 14; i++) t = bump(t, 'messages');
+  for (let i = 0; i < 9; i++) t = bump(t, 'ai');
+  t = bump(bump(bump(t, 'human', '小美'), 'human', '小美'), 'human', '阿明');
+  t = bump(t, 'capped');
+  assert.equal(hasActivity(t), true);
+  assert.equal(
+    digestText(t, '11/29'),
+    '【今日顧客摘要】11/29\n新好友 1 位｜顧客訊息 14 則｜AI 回覆 9 則\n想找真人 3 位：小美、阿明 等\nAI 回覆達上限 1 位',
+  );
+  // A quiet line is left out; saved junk becomes zero.
+  assert.equal(digestText(bump(cleanTally(null), 'messages'), '12/1').split('\n').length, 2);
+  assert.deepEqual(cleanTally({ friends: -3, messages: 'x', people: [1, '', '小美'] }), {
+    friends: 0, messages: 0, ai: 0, human: 0, capped: 0, people: ['小美'],
+  });
+  // At most five names are kept.
+  let many = cleanTally(null);
+  for (const n of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) many = bump(many, 'human', n);
+  assert.equal(many.people.length, 5);
+  assert.equal(many.human, 7);
+});
+
+test('the fourth orb shows the last 7 days: summaries apart from instant notices, newest first', () => {
+  const now = Date.parse('2026-12-10T12:00:00Z');
+  const at = (daysAgo: number) => new Date(now - daysAgo * 86400000).toISOString();
+  const feed = splitFeed(
+    [
+      { id: '1', text: `${DIGEST_MARK}12/9\n新好友 2 位`, created_at: at(1) },
+      { id: '2', text: '顧客「小美」想找真人：在嗎', created_at: at(0.1) },
+      { id: '3', text: '顧客「阿明」今天的 AI 回覆已達上限（5 則）', created_at: at(2) },
+      { id: '4', text: `${DIGEST_MARK}12/1\n新好友 9 位`, created_at: at(9) },
+      { id: '5', text: `${DIGEST_MARK}12/8\n新好友 1 位`, created_at: at(2) },
+    ],
+    now,
+  );
+  assert.deepEqual(feed.digests.map((d) => d.id), ['1', '5']);
+  assert.equal(feed.digests[0].text, '12/9\n新好友 2 位');
+  assert.deepEqual(feed.notices.map((n) => n.id), ['2', '3']);
 });

@@ -18,10 +18,11 @@ import {
   type Issue,
   type Orb,
 } from './orb-model.ts';
-import { cronJobs } from './orb-logic.ts';
+import { cronAt, cronJobs } from './orb-logic.ts';
 import { DEFAULT_PERSONA } from './persona.ts';
 import { PX } from './px.ts';
-import { apricoKey, db, env, loadDaily, outwardSaved, T } from './store.ts';
+import { DIGEST_TIME } from './outward-model.ts';
+import { apricoKey, db, env, loadDaily, outwardRow, T } from './store.ts';
 
 export async function loadOrbs(): Promise<Orb[]> {
   const groups = (await listGroups()).map((g) => g.group_id);
@@ -68,8 +69,9 @@ async function saveOrb(orb: Orb) {
 export async function syncCron(orbs: Orb[]) {
   const url = `${Deno.env.get('SUPABASE_URL')}/functions/v1/${PX}-digest`;
   const daily = await loadDaily().catch(() => null);
-  // An outward account (領航者版) has no timed secretary jobs at all.
-  const jobs = (await outwardSaved().catch(() => false)) ? [] : cronJobs(orbs, daily);
+  // An outward account (領航者版) has no timed secretary jobs, only its nightly customer summary.
+  const out = await outwardRow().catch(() => null);
+  const jobs = out ? (out.digest === false ? [] : [{ name: 'outward', cron: cronAt(DIGEST_TIME) }]) : cronJobs(orbs, daily);
   const { error } = await db.rpc(T('cron_sync'), { jobs, url });
   if (error) console.warn('oaw cron sync failed:', error.code ?? 'unknown');
   return !error;

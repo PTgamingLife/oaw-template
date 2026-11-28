@@ -107,6 +107,7 @@ export async function outwardView(h, show, call) {
         h('p', { class: 'muted' }, '發生下面的事情時，立刻傳一則通知到你的 AI 秘書帳號。每則通知會用掉秘書帳號一則 LINE 推播；同一位顧客同一種通知一天最多一則。'),
         notify('notifyHuman', '顧客想找真人'),
         notify('notifyCap', '顧客當天的 AI 回覆達到上限'),
+        notify('digest', '每晚 9 點的顧客摘要（當天有顧客互動才會發）'),
         linked ? null : h('p', { class: 'muted' }, '和 AI 秘書連結後才能通知。'),
       ),
       h(

@@ -6,8 +6,8 @@
  * What the owner can set: whether the AI answers customers, how often per customer a day, and
  * which events are sent to their secretary account (each one uses a LINE push there).
  */
-export type Outward = { ai: boolean; cap: number; notifyHuman: boolean; notifyCap: boolean };
-export const OUTWARD_DEFAULT: Outward = { ai: true, cap: 5, notifyHuman: true, notifyCap: true };
+export type Outward = { ai: boolean; cap: number; notifyHuman: boolean; notifyCap: boolean; digest: boolean };
+export const OUTWARD_DEFAULT: Outward = { ai: true, cap: 5, notifyHuman: true, notifyCap: true, digest: true };
 export const CAP_MIN = 1;
 export const CAP_MAX = 20;
 
@@ -20,6 +20,7 @@ export function cleanOutward(v: unknown): Outward {
     cap: Number.isInteger(cap) && cap >= CAP_MIN && cap <= CAP_MAX ? cap : OUTWARD_DEFAULT.cap,
     notifyHuman: typeof o.notifyHuman === 'boolean' ? o.notifyHuman : OUTWARD_DEFAULT.notifyHuman,
     notifyCap: typeof o.notifyCap === 'boolean' ? o.notifyCap : OUTWARD_DEFAULT.notifyCap,
+    digest: typeof o.digest === 'boolean' ? o.digest : OUTWARD_DEFAULT.digest,
   };
 }
 
@@ -44,3 +45,55 @@ const who = (name: string) => (name.trim() ? `顧客「${clip(name.trim(), 20)}�
 /** What the owner reads on their secretary account. */
 export const humanNotice = (name: string, text: string) => `${who(name)}想找真人：${clip(text.trim(), 120)}`;
 export const capNotice = (name: string, cap: number) => `${who(name)}今天的 AI 回覆已達上限（${cap} 則），之後的訊息需要你親自回覆。`;
+
+// ---- 每晚顧客摘要: counted on the outward account, sent to the secretary once a night ----
+/** When the summary goes out (Taipei). */
+export const DIGEST_TIME = '21:00';
+export const DIGEST_MARK = '【今日顧客摘要】';
+const NAMES_MAX = 5;
+/** What happened since the last summary. `people` are customers who asked for a person. */
+export type Tally = { friends: number; messages: number; ai: number; human: number; capped: number; people: string[] };
+export type TallyKey = 'friends' | 'messages' | 'ai' | 'human' | 'capped';
+const count = (v: unknown) => (Number.isInteger(v) && (v as number) > 0 ? Math.min(v as number, 99999) : 0);
+export function cleanTally(v: unknown): Tally {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  return {
+    friends: count(o.friends),
+    messages: count(o.messages),
+    ai: count(o.ai),
+    human: count(o.human),
+    capped: count(o.capped),
+    people: (Array.isArray(o.people) ? o.people : []).filter((n) => typeof n === 'string' && n.trim()).slice(0, NAMES_MAX),
+  };
+}
+/** One more of `key`; a customer who asked for a person is remembered by name (first five). */
+export function bump(tally: Tally, key: TallyKey, name = ''): Tally {
+  const next = { ...tally, [key]: tally[key] + 1 };
+  const who = name.trim().slice(0, 20);
+  if (key === 'human' && who && !next.people.includes(who) && next.people.length < NAMES_MAX)
+    next.people = [...next.people, who];
+  return next;
+}
+export const hasActivity = (t: Tally) => t.friends + t.messages + t.ai + t.human + t.capped > 0;
+/** The summary the owner reads on their secretary account. `md` is the date, like 11/29. */
+export function digestText(t: Tally, md: string) {
+  const lines = [`${DIGEST_MARK}${md}`, `新好友 ${t.friends} 位｜顧客訊息 ${t.messages} 則｜AI 回覆 ${t.ai} 則`];
+  if (t.human) lines.push(`想找真人 ${t.human} 位${t.people.length ? `：${t.people.join('、')}${t.human > t.people.length ? ' 等' : ''}` : ''}`);
+  if (t.capped) lines.push(`AI 回覆達上限 ${t.capped} 位`);
+  return lines.join('\n');
+}
+
+// ---- 第 4 顆光球 on the secretary account: what the outward account sent, newest first ----
+export type FeedRow = { id: string; text: string; created_at: string };
+/** Nightly summaries and instant notices of the last `days` days, each newest first. */
+export function splitFeed(rows: FeedRow[], now: number, days = 7) {
+  const since = now - days * 86400000;
+  const recent = rows
+    .filter((r) => typeof r?.text === 'string' && Date.parse(r.created_at) >= since)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  const item = (r: FeedRow) => ({ id: r.id, at: r.created_at, text: r.text.replace(DIGEST_MARK, '').slice(0, 600) });
+  return {
+    digests: recent.filter((r) => r.text.startsWith(DIGEST_MARK)).slice(0, days).map(item),
+    notices: recent.filter((r) => !r.text.startsWith(DIGEST_MARK)).slice(0, 50).map(item),
+  };
+}
