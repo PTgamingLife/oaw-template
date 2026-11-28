@@ -1,4 +1,4 @@
-/* ?view=outward — the owner's manage page of a 對外官方帳號 (secretary palette). */
+/* ?view=outward — the owner's manage page of a 事業官方帳號 (secretary palette). */
 body.outward .card h3 { margin: 0 0 6px; color: #2b2a4a; }
 body.outward .card .btn { margin-top: 10px; }
 body.outward .card.paused { background: #fff6e0; border: 2px solid #ffc53d; }

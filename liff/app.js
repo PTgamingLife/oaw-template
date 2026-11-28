@@ -279,7 +279,7 @@ async function main() {
   }
   if (['orbs', 'outward'].includes(params.get('view'))) {
     if (!me.isOwner) return fail('只有這個帳號的管理者可以設定 AI 秘書。');
-    // 領航者版 對外官方帳號: the owner manages the account here; the orbs live on the secretary.
+    // 領航者版 事業官方帳號: the owner manages the account here; the orbs live on the secretary.
     if (me.outward || params.get('view') === 'outward') return (await import('./outward.js')).outwardView(h, show, call);
     return (await import('./orbs.js')).orbsView(h, show, call);
   }

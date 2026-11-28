@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
   const owner = await ownerId();
   if (!owner) return json({ skipped: 'not_configured' });
   const line = lineClient(await statelessToken(env('LINE_MSG_ID'), secret));
-  // 領航者版 對外官方帳號: tonight's customer summary, sent to the owner's secretary account.
+  // 領航者版 事業官方帳號: tonight's customer summary, sent to the owner's secretary account.
   if (job === 'outward') return json({ job, result: await outwardDigest().catch(() => 'failed') });
   if (job === 'morning') return json({ job, result: await runMorning(owner, line).catch(() => 'failed') });
   if (job === 'night') return json({ job, result: await runNight(owner, line).catch(() => 'failed') });

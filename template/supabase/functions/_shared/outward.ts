@@ -1,4 +1,4 @@
-// 領航者版 對外官方帳號 at runtime. Aprico's /status tells an app that it is its owner's
+// 領航者版 事業官方帳號 at runtime. Aprico's /status tells an app that it is its owner's
 // outward account (`outward`) and whether its AI is paused (`aiPaused`: the owner is not on
 // the 領航者版 right now). The first time the app learns this it saves the owner's outward
 // settings; that mark also switches off the secretary routines (每日關心, nightly digest).
@@ -98,7 +98,7 @@ const manageButton = () => {
 export async function outwardWelcome() {
   if (!(await isOutward())) return null;
   return noticeCard(
-    '✅ 對外官方帳號已啟用',
+    '✅ 事業官方帳號已啟用',
     '你是這個帳號的管理者。它會自動和你的 AI 秘書連結；接著到管理頁設計選單與歡迎訊息，再發布給顧客。',
     manageButton(),
   );

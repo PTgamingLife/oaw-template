@@ -192,7 +192,7 @@ Deno.serve(async (req) => {
         await upsertMember(user.sub, user.name);
         card = await member(user.sub);
       }
-      // 領航者版 對外官方帳號: the owner's page is the manage page, not the orbs.
+      // 領航者版 事業官方帳號: the owner's page is the manage page, not the orbs.
       const outward = isOwner && (await isOutward());
       return respond({ config: publicConfig(config), member: card, isOwner, ...(outward ? { outward } : {}) });
     }

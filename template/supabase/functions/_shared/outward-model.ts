@@ -1,4 +1,4 @@
-// 領航者版 對外官方帳號: the pure parts (testable with Node). This account serves the owner's
+// 領航者版 事業官方帳號: the pure parts (testable with Node). This account serves the owner's
 // customers. The owner keeps nothing private here (that is the AI secretary account's job);
 // they only design the account and decide how the AI answers.
 
@@ -33,7 +33,7 @@ export const ownerPasses = (kind: string, text: string) =>
 export const wantsHuman = (text: string) =>
   /真人|人工|專人|客服|找人|有人在嗎|有人嗎|請.{0,4}(聯絡|回電|回覆)我|跟.{0,3}(老闆|店長|負責人).{0,3}(說|講|聯絡)/.test(text);
 
-export const OWNER_TITLE = '這是你的對外官方帳號';
+export const OWNER_TITLE = '這是你的事業官方帳號';
 export const OWNER_BODY =
   '這裡是給顧客用的，私人的行程、記帳和待辦請到你的 AI 秘書帳號。要調整這個帳號，請打開管理頁；也可以傳「修改：你的需求」。';
 export const HUMAN_TEXT = '好的，已經通知負責人，會盡快親自回覆你。';

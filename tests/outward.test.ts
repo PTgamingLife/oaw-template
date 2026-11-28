@@ -55,7 +55,7 @@ test('notices to the secretary name the customer and keep long messages short', 
 });
 
 test('the pairing notice no longer points at a page that is not open yet', () => {
-  assert.doesNotMatch(pairNotice('對外官方帳號').body, /跨帳號連結/);
+  assert.doesNotMatch(pairNotice('事業官方帳號').body, /跨帳號連結/);
 });
 
 test('cronJobs still schedules the secretary routines (an outward account passes no jobs at all)', () => {

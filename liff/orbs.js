@@ -159,7 +159,7 @@ export async function orbsView(h, show, call) {
         b.addEventListener('click', () => !held() && board(o));
         orbBox.append(b);
       });
-    orbBox.append(fourthOrb(h, state, notice)); // 領航者版: the owner's 對外官方帳號
+    orbBox.append(fourthOrb(h, state, notice)); // 領航者版: the owner's 事業官方帳號
     const img = h('img', { alt: 'AI 秘書', src: 'assets/secretary.png' });
     // Expression clips (transparent animated WebP) play over the still picture; moods that
     // have no clip yet use a small CSS move instead.
