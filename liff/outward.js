@@ -1,5 +1,6 @@
 // ?view=outward — 領航者版 對外官方帳號: the owner's manage page. No orbs here: this account
 // serves customers. The owner designs it, publishes the menu, and decides how the AI answers.
+import { positioningCard } from './positioning.js';
 import { securityMessage } from './security.js';
 
 const CAP_MIN = 1;
@@ -74,6 +75,7 @@ export async function outwardView(h, show, call) {
             h('p', {}, '目前不是領航者版，介面設計中心的 AI 對話和顧客的 AI 回覆都先停用。選單、卡片和歡迎訊息照常運作；回到領航者版後就會恢復。'),
           )
         : null,
+      positioningCard(h, aiPaused),
       h(
         'section',
         { class: 'card' },

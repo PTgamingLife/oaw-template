@@ -8,3 +8,6 @@ body.outward .row input[type='checkbox'] { width: 22px; height: 22px; flex: none
 body.outward .btn.step { width: 44px; min-height: 44px; margin-top: 0; padding: 0; font-size: 20px; }
 body.outward .cap { min-width: 2ch; text-align: center; font-size: 22px; font-weight: 700; color: #5866d6; }
 body.outward .ok { color: #2f8f72; margin: 0; }
+body.outward .pos-q { display: grid; gap: 4px; margin-top: 10px; font-size: 15px; }
+body.outward .pos-q input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 12px; border: 2px solid #c9cef2; border-radius: 14px; font: inherit; }
+body.outward .pos summary { color: #5866d6; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
