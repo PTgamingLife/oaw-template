@@ -120,12 +120,13 @@ export async function outwardText(
   }
   if (kind !== 'secretary' && kind !== 'fallback') return false;
   const name = async () => (await line.profile(userId).catch(() => null))?.displayName ?? '';
+  const settings = await loadOutward();
   if (wantsHuman(text)) {
     await reply(noticeCard(config.oaName || '已收到', HUMAN_TEXT));
-    if (owner && (await onceToday(`human:${userId}`))) await notifySecretary(humanNotice(await name(), text));
+    if (owner && settings.notifyHuman && (await onceToday(`human:${userId}`)))
+      await notifySecretary(humanNotice(await name(), text));
     return true;
   }
-  const settings = await loadOutward();
   // The AI is off for this account: the usual flow answers with the owner's fallback text.
   if (kind === 'fallback' || !settings.ai) {
     await reply(noticeCard(config.oaName || '小提醒', config.failure));
@@ -137,18 +138,19 @@ export async function outwardText(
   }
   if ((await countToday(`ai:${userId}`, settings.cap)) < 0) {
     await reply(noticeCard(config.oaName || '小提醒', capText(settings.cap)));
-    if (owner && (await onceToday(`cap:${userId}`))) await notifySecretary(capNotice(await name(), settings.cap));
+    if (owner && settings.notifyCap && (await onceToday(`cap:${userId}`)))
+      await notifySecretary(capNotice(await name(), settings.cap));
     return true;
   }
   return false;
 }
 
-/** LIFF actions for the owner's page: outward_get, outward_save { ai, cap }. */
+/** LIFF actions for the owner's page: outward_get, outward_save { ai, cap, notifyHuman, notifyCap }. */
 export async function outwardAction(action: string, body: any) {
   const status = await apricoStatus();
   if (status?.outward !== true) throw Error('not_outward');
   if (action === 'outward_save') {
-    const next = cleanOutward({ ai: body?.ai, cap: body?.cap });
+    const next = cleanOutward(body);
     const { error } = await db.from(T('owner')).update({ outward: next }).eq('id', 1);
     if (error) throw Error('save_failed');
   }

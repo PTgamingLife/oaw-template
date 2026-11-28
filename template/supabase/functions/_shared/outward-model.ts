@@ -2,9 +2,12 @@
 // customers. The owner keeps nothing private here (that is the AI secretary account's job);
 // they only design the account and decide how the AI answers.
 
-/** What the owner can set: whether the AI answers customers, and how often per customer a day. */
-export type Outward = { ai: boolean; cap: number };
-export const OUTWARD_DEFAULT: Outward = { ai: true, cap: 5 };
+/**
+ * What the owner can set: whether the AI answers customers, how often per customer a day, and
+ * which events are sent to their secretary account (each one uses a LINE push there).
+ */
+export type Outward = { ai: boolean; cap: number; notifyHuman: boolean; notifyCap: boolean };
+export const OUTWARD_DEFAULT: Outward = { ai: true, cap: 5, notifyHuman: true, notifyCap: true };
 export const CAP_MIN = 1;
 export const CAP_MAX = 20;
 
@@ -15,6 +18,8 @@ export function cleanOutward(v: unknown): Outward {
   return {
     ai: typeof o.ai === 'boolean' ? o.ai : OUTWARD_DEFAULT.ai,
     cap: Number.isInteger(cap) && cap >= CAP_MIN && cap <= CAP_MAX ? cap : OUTWARD_DEFAULT.cap,
+    notifyHuman: typeof o.notifyHuman === 'boolean' ? o.notifyHuman : OUTWARD_DEFAULT.notifyHuman,
+    notifyCap: typeof o.notifyCap === 'boolean' ? o.notifyCap : OUTWARD_DEFAULT.notifyCap,
   };
 }
 

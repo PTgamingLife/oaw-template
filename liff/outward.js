@@ -41,7 +41,7 @@ export async function outwardView(h, show, call) {
           'aria-label': label,
           ...off,
           ...(!settings.ai || settings.cap + delta < CAP_MIN || settings.cap + delta > CAP_MAX ? { disabled: '' } : {}),
-          onclick: () => save({ ai: settings.ai, cap: settings.cap + delta }),
+          onclick: () => save({ ...settings, cap: settings.cap + delta }),
         },
         delta > 0 ? '＋' : '－',
       );
@@ -49,8 +49,20 @@ export async function outwardView(h, show, call) {
       type: 'checkbox',
       ...(settings.ai ? { checked: '' } : {}),
       ...off,
-      onchange: (e) => save({ ai: e.target.checked, cap: settings.cap }),
+      onchange: (e) => save({ ...settings, ai: e.target.checked }),
     });
+    const notify = (key, label) =>
+      h(
+        'label',
+        { class: 'row' },
+        h('input', {
+          type: 'checkbox',
+          ...(settings[key] ? { checked: '' } : {}),
+          ...(linked ? {} : { disabled: '' }),
+          onchange: (e) => save({ ...settings, [key]: e.target.checked }),
+        }),
+        ` ${label}`,
+      );
     show(
       h('h1', {}, '對外官方帳號'),
       h('p', { class: 'muted' }, '這個帳號是給顧客用的。私人的行程與記帳，請到你的 AI 秘書帳號。'),
@@ -82,9 +94,18 @@ export async function outwardView(h, show, call) {
         'section',
         { class: 'card' },
         h('h3', {}, '💬 顧客 AI 回覆'),
-        h('p', { class: 'muted' }, '顧客傳文字時由 AI 回答。超過每天的次數，或顧客想找真人時，會通知你的 AI 秘書。'),
+        h('p', { class: 'muted' }, '顧客傳文字時由 AI 回答，每位顧客每天有次數上限。'),
         h('label', { class: 'row' }, toggle, aiPaused ? ' 由 AI 回覆顧客（暫時停用）' : ' 由 AI 回覆顧客'),
         h('div', { class: 'row' }, h('span', {}, '每位顧客每天'), step(-1, '減少一則'), cap, step(1, '增加一則'), h('span', {}, '則')),
+      ),
+      h(
+        'section',
+        { class: 'card' },
+        h('h3', {}, '🔔 通知我的 AI 秘書'),
+        h('p', { class: 'muted' }, '發生下面的事情時，立刻傳一則通知到你的 AI 秘書帳號。每則通知會用掉秘書帳號一則 LINE 推播；同一位顧客同一種通知一天最多一則。'),
+        notify('notifyHuman', '顧客想找真人'),
+        notify('notifyCap', '顧客當天的 AI 回覆達到上限'),
+        linked ? null : h('p', { class: 'muted' }, '和 AI 秘書連結後才能通知。'),
       ),
       h(
         'section',
@@ -93,7 +114,7 @@ export async function outwardView(h, show, call) {
         h(
           'p',
           { class: linked ? 'ok' : 'muted' },
-          linked ? '✓ 已和你的 AI 秘書連結。重要通知會送到秘書那邊。' : '等待連結中。請確認你的 AI 秘書已更新到最新版，打開它一次就會自動連結。',
+          linked ? '✓ 已和你的 AI 秘書連結。' : '等待連結中。請確認你的 AI 秘書已更新到最新版，打開它一次就會自動連結。',
         ),
       ),
       note,
