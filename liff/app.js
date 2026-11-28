@@ -229,28 +229,15 @@ function calendarCard() {
   );
 }
 
-// 更多設定. 秘書設定: only what the orb page does not cover — quota, cross-account links,
-// the PIN. 介面設定: changing the look belongs to the 領航者版 and is not open yet.
-async function settingsView(view) {
+// 更多設定: only what the orb page does not cover — quota, cross-account links, the PIN.
+// (The interface is designed on the 領航者版 outward account, in its 介面設計中心.)
+async function settingsView() {
   document.body.classList.add('brand');
-  const face = view === 'interface';
-  const data = face ? null : await call('settings', { view: 'secretary' });
-  const tab = (v, label) => h('a', { href: `?view=${v}`, class: (v === 'interface') === face ? 'on' : '' }, label);
+  const data = await call('settings', { view: 'secretary' });
   show(
     h('a', { class: 'back', href: '?view=orbs' }, '← 回我的 AI 秘書'),
     h('h1', {}, '更多設定'),
-    h('nav', { class: 'tabs' }, tab('secretary', '秘書設定'), tab('interface', '介面設定')),
-    ...(face
-      ? [
-          h(
-            'section',
-            { class: 'card' },
-            h('h3', {}, '🎨 介面設計'),
-            h('p', { class: 'muted' }, '自訂選單、配色與卡片樣式。'),
-            h('button', { class: 'btn', type: 'button', disabled: '' }, '高階領航者版 開通就可以使用'),
-          ),
-        ]
-      : [
+    ...[
           data.paid ? quotaBars(data) : h('span', { class: 'chip' }, `尚未訂閱・月費 ${data.fee}`),
           h(
             'section',
@@ -264,7 +251,7 @@ async function settingsView(view) {
           voiceCard(h, call, securityMessage),
           await versionCard(data),
           await securitySection(h, call),
-        ]),
+        ],
   );
 }
 
@@ -290,8 +277,10 @@ async function main() {
     if (!me.isOwner) return fail('只有這個帳號的管理者可以設定跨帳號連結。');
     return (await import('./links.js')).linksView(h, show, call);
   }
-  if (params.get('view') === 'orbs') {
+  if (['orbs', 'outward'].includes(params.get('view'))) {
     if (!me.isOwner) return fail('只有這個帳號的管理者可以設定 AI 秘書。');
+    // 領航者版 對外官方帳號: the owner manages the account here; the orbs live on the secretary.
+    if (me.outward || params.get('view') === 'outward') return (await import('./outward.js')).outwardView(h, show, call);
     return (await import('./orbs.js')).orbsView(h, show, call);
   }
   if (params.get('view') === 'show') {
@@ -330,7 +319,7 @@ async function main() {
     return (await import('./health.js')).healthView({ h, show, call }, params);
   if (['secretary', 'interface'].includes(params.get('view'))) {
     if (!me.isOwner) return fail('只有這個帳號的管理者可以進入設定。');
-    return settingsView(params.get('view'));
+    return settingsView();
   }
   const index = Number(params.get('cell'));
   const cell = params.has('cell') ? me.config.cells[index] : null;

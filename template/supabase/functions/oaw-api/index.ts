@@ -33,6 +33,7 @@ import { validateConfig } from '../_shared/logic.ts';
 import { db, T } from '../_shared/store.ts';
 import { acceptLink, aprLink, createLink, listLinks, pullInbox } from '../_shared/links.ts';
 import { afterStatus, STATUS_BODY } from '../_shared/pair.ts';
+import { isOutward, outwardAction } from '../_shared/outward.ts';
 import {
   APRICO_PAGES,
   DEFAULT_SUBSCRIBE_URL,
@@ -188,7 +189,9 @@ Deno.serve(async (req) => {
         await upsertMember(user.sub, user.name);
         card = await member(user.sub);
       }
-      return respond({ config: publicConfig(config), member: card, isOwner });
+      // 領航者版 對外官方帳號: the owner's page is the manage page, not the orbs.
+      const outward = isOwner && (await isOutward());
+      return respond({ config: publicConfig(config), member: card, isOwner, ...(outward ? { outward } : {}) });
     }
     // Owner PIN and pending proposal (applied here after the PIN when one is set).
     if (typeof body.action === 'string' && body.action.startsWith('pin_')) {
@@ -290,6 +293,11 @@ Deno.serve(async (req) => {
     if (body.action === 'fit_result') {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);
       return respond(await fitResult());
+    }
+    if (body.action === 'outward_get' || body.action === 'outward_save') {
+      if (!isOwner) return respond({ error: 'owner_only' }, 403);
+      await guardOwner(user.sub, body.action === 'outward_save');
+      return respond(await outwardAction(body.action, body));
     }
     if (body.action === 'daily_get' || body.action === 'daily_save') {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);

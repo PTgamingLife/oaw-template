@@ -97,9 +97,18 @@ export async function bindOwner(userId: string, code: string) {
  * reminders). An app whose database has no `daily` column yet gets the defaults.
  */
 export async function loadDaily(): Promise<Daily | null> {
-  if (env('TEMPLATE') === 'health') return null;
+  if (env('TEMPLATE') === 'health' || (await outwardSaved())) return null;
   const { data } = await db.from(T('owner')).select('daily').eq('id', 1).maybeSingle();
   return cleanDaily(data?.daily);
+}
+
+/**
+ * True once this app knows it is its owner's 對外官方帳號 (outward.ts saves the mark). Such an
+ * account runs none of the secretary's routines. A database without the column yet says false.
+ */
+export async function outwardSaved() {
+  const { data } = await db.from(T('owner')).select('outward').eq('id', 1).maybeSingle();
+  return Boolean(data?.outward);
 }
 
 export async function upsertMember(userId: string, displayName: string) {

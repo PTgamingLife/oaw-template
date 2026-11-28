@@ -1,5 +1,6 @@
 // Owner protection: the PIN (asked again after 30 minutes, 5 wrong tries then a 15-minute
 // wait) and the emergency lock set in Aprico. Friends and caregivers are never affected.
+import { apricoStatus } from './outward.ts';
 import { afterStatus, STATUS_BODY } from './pair.ts';
 import { checkPin, hashPin, LOCKOUT_MS, MAX_TRIES, PIN_TTL_MS, validPin } from './pin.ts';
 import { apricoKey, db, env, T } from './store.ts';
@@ -32,22 +33,7 @@ export async function ownerLocked(): Promise<boolean | null> {
  */
 export async function privateSecretary(): Promise<boolean> {
   if (env('TEMPLATE') === 'health') return false;
-  const base = env('APRICO_URL'),
-    key = await apricoKey();
-  if (!base || !key) return true;
-  try {
-    const res = await fetch(`${base}/status`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: STATUS_BODY,
-      signal: AbortSignal.timeout(5000),
-    });
-    const status = res.ok ? await res.json() : null;
-    await afterStatus(status);
-    return status?.plan !== 'navigator';
-  } catch {
-    return true;
-  }
+  return (await apricoStatus())?.plan !== 'navigator';
 }
 
 async function pinRow(): Promise<any> {
