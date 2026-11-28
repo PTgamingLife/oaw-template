@@ -1,6 +1,7 @@
 // ?view=design — 介面設計中心 (領航者版). Top: a live LINE preview (welcome card, the reply of
 // the cell you tap, the real rich menu drawing). Bottom: a conversation with the AI that
 // edits a draft. Nothing goes live until 套用並發布 (PIN).
+import { takePositioning } from './positioning.js';
 import { securityMessage } from './security.js';
 
 const SUGGESTIONS = ['選單改成 6 格', '換一組暖色系的配色', '選單形狀改成拱門', '卡片簡潔一點', '卡片放大一點', '第 2 格改成「菜單」', '歡迎訊息寫得親切一點'];
@@ -299,4 +300,7 @@ export async function designView(h, show, call, drawMenu, menuAreas) {
   );
   say('嗨，我來幫你改介面。直接說想改什麼，上面的預覽會跟著變；滿意了再按「套用並發布」。');
   render();
+  // 定位 6 題 from the manage page: asked once, as the owner's first message here.
+  const positioning = takePositioning();
+  if (positioning) send(positioning);
 }
