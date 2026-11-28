@@ -34,6 +34,7 @@ import { db, T } from '../_shared/store.ts';
 import { acceptLink, aprLink, createLink, listLinks, pullInbox } from '../_shared/links.ts';
 import { afterStatus, STATUS_BODY } from '../_shared/pair.ts';
 import { isOutward, outwardAction, outwardFeed } from '../_shared/outward.ts';
+import { announceIn, broadcastAction } from '../_shared/broadcast.ts';
 import {
   APRICO_PAGES,
   DEFAULT_SUBSCRIBE_URL,
@@ -171,7 +172,7 @@ Deno.serve(async (req) => {
         owner,
         messages,
       );
-    const n = owner ? await pullInbox(push).catch(() => 0) : 0;
+    const n = owner ? await pullInbox(push, announceIn).catch(() => 0) : 0;
     return respond({ ok: true, received: n });
   }
   let user;
@@ -298,6 +299,12 @@ Deno.serve(async (req) => {
     if (body.action === 'fit_result') {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);
       return respond(await fitResult());
+    }
+    if (typeof body.action === 'string' && body.action.startsWith('broadcast_')) {
+      if (!isOwner) return respond({ error: 'owner_only' }, 403);
+      // Sending to every friend, and changing how often, need the PIN; looking and testing do not.
+      await guardOwner(user.sub, ['broadcast_send', 'broadcast_daily'].includes(body.action));
+      return respond(await broadcastAction(body.action, body));
     }
     if (body.action === 'outward_feed') {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);

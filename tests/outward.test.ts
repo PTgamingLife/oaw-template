@@ -18,14 +18,16 @@ import { cronJobs } from '../template/supabase/functions/_shared/orb-logic.ts';
 import { pairNotice } from '../template/supabase/functions/_shared/pair-model.ts';
 
 test('outward settings: AI on and 5 replies a day by default; the limit stays within 1–20', () => {
-  assert.deepEqual(cleanOutward(null), { ai: true, cap: 5, notifyHuman: true, notifyCap: true, digest: true });
-  assert.deepEqual(cleanOutward({ ai: false, cap: 12, notifyHuman: false, notifyCap: false, digest: false }), {
+  assert.deepEqual(cleanOutward(null), { ai: true, cap: 5, notifyHuman: true, notifyCap: true, digest: true, broadcastDaily: 3 });
+  assert.deepEqual(cleanOutward({ ai: false, cap: 12, notifyHuman: false, notifyCap: false, digest: false, broadcastDaily: 7 }), {
     ai: false,
     cap: 12,
     notifyHuman: false,
     notifyCap: false,
     digest: false,
+    broadcastDaily: 7,
   });
+  for (const broadcastDaily of [0, 11, 2.5, 'x']) assert.equal(cleanOutward({ broadcastDaily }).broadcastDaily, 3);
   // Settings saved before the notice switches existed keep both notices on.
   assert.equal(cleanOutward({ ai: true, cap: 5 }).notifyCap, true);
   assert.equal(cleanOutward({ notifyHuman: 'off' }).notifyHuman, true);

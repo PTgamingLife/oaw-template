@@ -78,7 +78,11 @@ export function sendErrorText(code: string) {
 }
 
 /** Pull sealed messages for this app, show them to the owner, then confirm delivery. */
-export async function pullInbox(push: (messages: unknown[]) => Promise<unknown>) {
+export async function pullInbox(
+  push: (messages: unknown[]) => Promise<unknown>,
+  // Returns an answer for the sending account when it handled the text itself, else null.
+  handle: (text: string, link: any) => Promise<string | null> = async () => null,
+) {
   // A ping can come from anyone; pull at most every 5 seconds.
   const { data: o } = await db
     .from(T('owner'))
@@ -97,12 +101,19 @@ export async function pullInbox(push: (messages: unknown[]) => Promise<unknown>)
           noticeCard(
             m.kind === 'accepted' ? '🔗 連結已建立' : '🔗 連結已解除',
             m.kind === 'accepted'
-              ? `「${m.from_label}」已同意連結。可以到「跨帳號連結」調整要傳出、接收的內容。`
+              ? `「${m.from_label}」已連結。`
               : `「${m.from_label}」已解除和你的連結。`,
           ),
         ]);
       } else {
         const text = await open(o.link_key.privateJwk, m.sealed);
+        const from = links.find((l) => l.id === m.link_id);
+        const answer = await handle(text, from);
+        if (answer !== null) {
+          if (from?.peerKey) await aprLink('send', { linkId: from.id, kind: 'notices', sealed: await seal(from.peerKey, answer) }).catch(() => null);
+          ids.push(m.id);
+          continue;
+        }
         const auto = links.find((l) => l.id === m.link_id)?.scope?.autoDigest === true;
         await db.from(T('link_inbox')).upsert({
           id: m.id,

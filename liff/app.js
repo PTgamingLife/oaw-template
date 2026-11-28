@@ -283,6 +283,10 @@ async function main() {
     if (me.outward || params.get('view') === 'outward') return (await import('./outward.js')).outwardView(h, show, call);
     return (await import('./orbs.js')).orbsView(h, show, call);
   }
+  if (params.get('view') === 'broadcast') {
+    if (!me.isOwner) return fail('只有這個帳號的管理者可以群發。');
+    return (await import('./broadcast.js')).broadcastView(h, show, call);
+  }
   if (params.get('view') === 'feed') {
     if (!me.isOwner) return fail('只有這個帳號的管理者可以看這一頁。');
     return (await import('./outward-orb.js')).feedView(h, show, call);

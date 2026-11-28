@@ -95,6 +95,13 @@ export async function outwardView(h, show, call) {
       h(
         'section',
         { class: 'card' },
+        h('h3', {}, '📣 群發給顧客'),
+        h('p', { class: 'muted' }, '把公告、活動或優惠做成一張卡片，發給這個帳號的所有好友。也可以在 AI 秘書帳號說「發公告給顧客：內容」。'),
+        h('a', { class: 'btn', href: '?view=broadcast' }, '打開群發'),
+      ),
+      h(
+        'section',
+        { class: 'card' },
         h('h3', {}, '💬 顧客 AI 回覆'),
         h('p', { class: 'muted' }, '顧客傳文字時由 AI 回答，每位顧客每天有次數上限。'),
         h('label', { class: 'row' }, toggle, aiPaused ? ' 由 AI 回覆顧客（暫時停用）' : ' 由 AI 回覆顧客'),

@@ -20,6 +20,7 @@ import { PX } from '../_shared/px.ts';
 import { healthEnabled, healthChat } from '../_shared/health-chat.ts';
 import { applyProposal, healthSnapshot, settingsReply } from '../_shared/owner-settings.ts';
 import { privateSecretary, guardOwner, ownerLocked } from '../_shared/guard.ts';
+import { announceAsk, announcePostback } from '../_shared/announce.ts';
 import { outwardFollow, outwardText, outwardWelcome, welcomeOwner } from '../_shared/outward.ts';
 import { bindNamedGroup, groupPostback, groupText, ownerGroupSend } from '../_shared/groups.ts';
 import { gotIt } from '../_shared/persona.ts';
@@ -160,6 +161,8 @@ async function handle(event: any, line: ReturnType<typeof lineClient>) {
     }
     const study = ownerNow === userId ? await studyPostback(data) : null;
     if (study) return void (await reply(...study));
+    const announce = ownerNow === userId ? await announcePostback(data, userId) : null;
+    if (announce) return void (await reply(announce));
     if (
       ownerNow === userId &&
       (await groupPostback(data, userId, reply, line, String(event.webhookEventId ?? '')))
@@ -193,6 +196,7 @@ async function handle(event: any, line: ReturnType<typeof lineClient>) {
 
   const owner = await ownerId();
   if (await outwardText(event.message.text.trim(), config, owner, userId, reply, line)) return;
+  if (owner === userId && (await announceAsk(event.message.text, userId, reply))) return;
   if (owner === userId && (await ownerCommand(event.message.text.trim(), event.replyToken, userId, line, await lineToken()))) return;
   // 「傳給設計部：…」 to a linked account: confirm first, then seal and send.
   if (owner === userId && /^傳給/.test(event.message.text.trim())) {
