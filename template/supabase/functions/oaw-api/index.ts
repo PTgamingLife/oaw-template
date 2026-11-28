@@ -33,7 +33,7 @@ import { validateConfig } from '../_shared/logic.ts';
 import { db, T } from '../_shared/store.ts';
 import { acceptLink, aprLink, createLink, listLinks, pullInbox } from '../_shared/links.ts';
 import { afterStatus, STATUS_BODY } from '../_shared/pair.ts';
-import { isOutward, outwardAction } from '../_shared/outward.ts';
+import { isOutward, outwardAction, outwardFeed } from '../_shared/outward.ts';
 import {
   APRICO_PAGES,
   DEFAULT_SUBSCRIBE_URL,
@@ -50,6 +50,7 @@ type Quota = {
   extraTwdLeft?: number;
   paidUntil?: string;
   plan?: 'navigator' | 'secretary';
+  navigatorMember?: boolean;
   /** The newest released version, as Aprico reports it ('' when it does not say). */
   latest?: string;
 };
@@ -70,12 +71,14 @@ async function quota(): Promise<Quota> {
     const q = res.ok ? await res.json() : null;
     await afterStatus(q);
     const plan = q?.plan === 'navigator' ? 'navigator' : 'secretary';
+    const navigatorMember = q?.navigatorMember === true; // the owner is on the 領航者版
     const latest = /^\d{4}\.\d{2}\.\d{2}(\.\d+)?$/.test(q?.latest ?? '') ? (q.latest as string) : '';
     if (q?.paid !== true) return { paid: false, plan, latest };
     return {
       paid: true,
       plan,
       latest,
+      navigatorMember,
       percentLeft: Math.max(0, Math.min(100, Number(q.percentLeft) || 0)),
       extraTwdLeft: Math.max(0, Number(q.extraTwdLeft) || 0),
       paidUntil: typeof q.paidUntil === 'string' ? q.paidUntil : '',
@@ -189,7 +192,7 @@ Deno.serve(async (req) => {
         await upsertMember(user.sub, user.name);
         card = await member(user.sub);
       }
-      // 領航者版 對外官方帳號: the owner's page is the manage page, not the orbs.
+      // 領航者版 事業官方帳號: the owner's page is the manage page, not the orbs.
       const outward = isOwner && (await isOutward());
       return respond({ config: publicConfig(config), member: card, isOwner, ...(outward ? { outward } : {}) });
     }
@@ -228,7 +231,9 @@ Deno.serve(async (req) => {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);
       await guardOwner(user.sub, body.action !== 'orb_list');
       const out = await orbAction(body.action, body, `orb-${crypto.randomUUID()}`);
-      return respond(body.action === 'orb_list' ? { ...out, plan: (await quota()).plan ?? 'secretary' } : out);
+      if (body.action !== 'orb_list') return respond(out);
+      const q = await quota();
+      return respond({ ...out, plan: q.plan ?? 'secretary', navigatorMember: q.navigatorMember === true });
     }
     if (['design_open', 'design_chat', 'design_upload', 'design_apply'].includes(body.action)) {
       // 領航者版 only. Drafting needs an unlocked owner; going live needs the PIN.
@@ -293,6 +298,10 @@ Deno.serve(async (req) => {
     if (body.action === 'fit_result') {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);
       return respond(await fitResult());
+    }
+    if (body.action === 'outward_feed') {
+      if (!isOwner) return respond({ error: 'owner_only' }, 403);
+      return respond(await outwardFeed());
     }
     if (body.action === 'outward_get' || body.action === 'outward_save') {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);

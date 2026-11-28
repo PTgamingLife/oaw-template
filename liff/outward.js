@@ -1,4 +1,4 @@
-// ?view=outward — 領航者版 對外官方帳號: the owner's manage page. No orbs here: this account
+// ?view=outward — 領航者版 事業官方帳號: the owner's manage page. No orbs here: this account
 // serves customers. The owner designs it, publishes the menu, and decides how the AI answers.
 import { positioningCard } from './positioning.js';
 import { securityMessage } from './security.js';
@@ -8,7 +8,7 @@ const CAP_MAX = 20;
 const errorText = (code) =>
   ({
     pin_cancelled: '',
-    not_outward: '這個帳號不是對外官方帳號。',
+    not_outward: '這個帳號不是事業官方帳號。',
     save_failed: '沒有存成功，請再試一次。',
   })[code] ?? securityMessage(code);
 
@@ -65,7 +65,7 @@ export async function outwardView(h, show, call) {
         ` ${label}`,
       );
     show(
-      h('h1', {}, '對外官方帳號'),
+      h('h1', {}, '事業官方帳號'),
       h('p', { class: 'muted' }, '這個帳號是給顧客用的。私人的行程與記帳，請到你的 AI 秘書帳號。'),
       aiPaused
         ? h(
@@ -107,6 +107,7 @@ export async function outwardView(h, show, call) {
         h('p', { class: 'muted' }, '發生下面的事情時，立刻傳一則通知到你的 AI 秘書帳號。每則通知會用掉秘書帳號一則 LINE 推播；同一位顧客同一種通知一天最多一則。'),
         notify('notifyHuman', '顧客想找真人'),
         notify('notifyCap', '顧客當天的 AI 回覆達到上限'),
+        notify('digest', '每晚 9 點的顧客摘要（當天有顧客互動才會發）'),
         linked ? null : h('p', { class: 'muted' }, '和 AI 秘書連結後才能通知。'),
       ),
       h(

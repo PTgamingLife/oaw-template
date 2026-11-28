@@ -1,4 +1,4 @@
-// 定位 6 題 (領航者版 對外官方帳號): the owner's short answers become one request to the
+// 定位 6 題 (領航者版 事業官方帳號): the owner's short answers become one request to the
 // 介面設計中心's AI, which drafts the menu, the welcome message and the fallback reply. Pure;
 // tested with Node.
 export const QUESTIONS = [

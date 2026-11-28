@@ -2,6 +2,7 @@
 // conversation (the owner's 1:1 chat or a bound group) and holds puzzle pieces. 確認 sends the
 // pieces to the AI, which asks back about anything missing; only a complete orb can be lit.
 import { securityMessage } from './security.js';
+import { fourthOrb } from './outward-orb.js';
 import { addGroupHelp, adjustSheet, faceLabel, hold, planSheet, tray as trayView, TYPES } from './orb-extra.js';
 
 const MOODS = ['m-hop', 'm-tilt', 'm-spin', 'm-pop', 'm-proud', 'm-shy', 'm-sleep', 'm-step'];
@@ -158,6 +159,7 @@ export async function orbsView(h, show, call) {
         b.addEventListener('click', () => !held() && board(o));
         orbBox.append(b);
       });
+    orbBox.append(fourthOrb(h, state, notice)); // 領航者版: the owner's 事業官方帳號
     const img = h('img', { alt: 'AI 秘書', src: 'assets/secretary.png' });
     // Expression clips (transparent animated WebP) play over the still picture; moods that
     // have no clip yet use a small CSS move instead.

@@ -16,9 +16,9 @@ test('pairing happens only when Aprico asks for it', () => {
 });
 
 test('the notice names the other account and says no code was needed', () => {
-  const n = pairNotice('對外官方帳號');
+  const n = pairNotice('事業官方帳號');
   assert.match(n.title, /已連結/);
-  assert.match(n.body, /「對外官方帳號」/);
+  assert.match(n.body, /「事業官方帳號」/);
   assert.match(n.body, /不用輸入配對碼/);
   assert.match(pairNotice(undefined).body, /「另一個帳號」/);
 });

@@ -20,7 +20,7 @@ import { PX } from '../_shared/px.ts';
 import { healthEnabled, healthChat } from '../_shared/health-chat.ts';
 import { applyProposal, healthSnapshot, settingsReply } from '../_shared/owner-settings.ts';
 import { privateSecretary, guardOwner, ownerLocked } from '../_shared/guard.ts';
-import { outwardText, outwardWelcome, welcomeOwner } from '../_shared/outward.ts';
+import { outwardFollow, outwardText, outwardWelcome, welcomeOwner } from '../_shared/outward.ts';
 import { bindNamedGroup, groupPostback, groupText, ownerGroupSend } from '../_shared/groups.ts';
 import { gotIt } from '../_shared/persona.ts';
 import { loadOrbs, sharedPersona } from '../_shared/orbs.ts';
@@ -128,6 +128,7 @@ async function handle(event: any, line: ReturnType<typeof lineClient>) {
     }
     const profile = await line.profile(userId).catch(() => ({ displayName: '' }));
     await upsertMember(userId, profile.displayName ?? '');
+    await outwardFollow();
     if (config.welcome) await reply(noticeCard(config.oaName || '歡迎', config.welcome));
     return;
   }
@@ -289,7 +290,7 @@ async function handle(event: any, line: ReturnType<typeof lineClient>) {
     }
     if (!healthEnabled()) {
       // 秘書版: no questionnaire. The four-cell menu belongs to the owner alone.
-      const outward = await outwardWelcome(); // 領航者版 對外官方帳號: no private menu for the owner
+      const outward = await outwardWelcome(); // 領航者版 事業官方帳號: no private menu for the owner
       if (!outward) await line.linkMenuByName(userId, `${PX}-main`).catch(() => false);
       await reply(outward ?? welcomeOwner(owner ? 'AI 秘書已重新連接。' : '你已是這個帳號的管理者，AI 秘書也啟用了。'));
       return;
