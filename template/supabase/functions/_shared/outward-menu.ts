@@ -19,6 +19,7 @@ export async function outwardMenus(
   userId: string,
   image: Uint8Array<ArrayBuffer>,
   ownerImage: Uint8Array<ArrayBuffer>,
+  republish = false,
 ) {
   if (!(await isOutward())) throw Error('not_outward');
   const config = await loadConfig();
@@ -30,13 +31,15 @@ export async function outwardMenus(
     .eq('line_user_id', SEEN)
     .maybeSingle();
   let first = false;
+  // After the owner changed what a cell opens: everyone's menu is published again as stored.
+  if (republish) await line.publishMenu(richMenu(config, PX, liff), image, `${PX}-main`);
   if (!seen) {
     const { richmenus = [] } = await line.call('/v2/bot/richmenu/list', undefined, 'GET');
     const current = await line
       .call('/v2/bot/user/all/richmenu', undefined, 'GET')
       .catch(() => ({}));
     const live = richmenus.find((m: any) => m.richMenuId === current?.richMenuId);
-    if (isSetupMenu(live)) {
+    if (!republish && isSetupMenu(live)) {
       await line.publishMenu(richMenu(config, PX, liff), image, `${PX}-main`);
       first = true;
     }

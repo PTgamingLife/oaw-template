@@ -56,9 +56,20 @@ export async function outwardView(h, show, call, me) {
         note.textContent = '儲存中…';
         try {
           const r = await call('outward_features', { features: picks.map((p) => p.sel.value) });
+          if (r.config) me.config = r.config;
           data = await call('outward_get');
           render();
-          note.textContent = r.republish ? '✓ 已儲存。這些格子改成打開頁面了，請按「發布圖文選單」讓顧客的選單更新。' : '✓ 已儲存';
+          if (!r.republish) return void (note.textContent = '✓ 已儲存');
+          // The menu is a picture with tap areas: it goes out again so the cells open their pages.
+          // A design with photos is drawn by the 設計中心, so that one is published from there.
+          const photos = me.config.cells.slice(0, me.config.grid).some((c) => c.img);
+          note.textContent = '✓ 已儲存，正在更新選單…';
+          const sent =
+            !photos &&
+            (await (await import('./owner-menu.js')).syncOwnerMenu(call, me.config, (await import('./app.js')).drawMenu, null, true));
+          note.textContent = sent
+            ? '✓ 已儲存，選單也更新了。回到聊天室就能點這些格子。'
+            : '✓ 已儲存。請到「設計中心」按「套用並發布」（或按下面的「發布圖文選單」），顧客的選單才會更新。';
         } catch (e) {
           note.textContent = errorText(e.message);
         }

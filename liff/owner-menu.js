@@ -35,13 +35,14 @@ const png = (canvas) => canvas.toDataURL('image/png').split(',')[1];
 
 /**
  * Give the owner their menu again. `source` is the customers' menu as it was just published
- * (with its pictures); without it the stored design is drawn. Never fails the page it runs on.
+ * (with its pictures); without it the stored design is drawn. `republish`: also publish that
+ * drawing to everyone. Never fails the page it runs on.
  */
-export async function syncOwnerMenu(call, config, drawMenu, source = null) {
+export async function syncOwnerMenu(call, config, drawMenu, source = null, republish = false) {
   try {
     const main = document.createElement('canvas');
     drawMenu(main, config);
-    await call('outward_menus', { image: png(main), ownerImage: png(ownerCanvas(source ?? main)) });
+    await call('outward_menus', { image: png(main), ownerImage: png(ownerCanvas(source ?? main)), republish });
     try {
       localStorage.setItem(DONE, '1');
     } catch {}

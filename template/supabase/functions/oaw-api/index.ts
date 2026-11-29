@@ -332,7 +332,7 @@ Deno.serve(async (req) => {
     if (body.action === 'outward_menus') {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);
       await guardOwner(user.sub, false);
-      return respond(await outwardMenus(user.sub, decodePng(body.image), decodePng(body.ownerImage)));
+      return respond(await outwardMenus(user.sub, decodePng(body.image), decodePng(body.ownerImage), body.republish === true));
     }
     if (body.action === 'outward_get' || body.action === 'outward_save') {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);
