@@ -75,3 +75,30 @@ test('digest rows keep the chat they came from; several chats merge into one car
   assert.equal(m.todos?.length, 1);
   assert.equal(m.summary, '辛苦了');
 });
+
+test('跨組公告: source and target are matched by name; anything unclear gets the format, never a guess', async () => {
+  const { crossIntent, crossLines } = await import('../template/supabase/functions/_shared/cross-intent.ts');
+  const all = [{ group_id: 'C1', name: '家庭群' }, { group_id: 'C2', name: '親戚群' }, { group_id: 'C3', name: '我的家的群' }];
+  const targets = all.filter((g) => g.group_id !== 'C3'); // C3's orb has no 公告 piece
+  assert.equal(crossIntent('發到群組：晚餐', all, targets), null);
+  assert.deepEqual(crossIntent('跨組公告：把家庭群的這週行程發到親戚群', all, targets), { from: { id: 'C1', name: '家庭群' }, to: all[1], what: '這週行程' });
+  // The owner's own chat can be a source; a group whose name contains 的 is still found.
+  assert.deepEqual(crossIntent('跨組公告 個人的待辦 發到 家庭群', all, targets), { from: { id: 'me', name: '個人' }, to: all[0], what: '待辦' });
+  assert.equal((crossIntent('跨組公告：把我的家的群的行程發到家庭群', all, targets) as any).from.id, 'C3');
+  // A group that takes no announcements, an unknown source, the same group, or no content.
+  assert.match((crossIntent('跨組公告：把家庭群的行程發到我的家的群', all, targets) as any).help, /找不到可以公告的群組/);
+  assert.match((crossIntent('跨組公告：把公司群的行程發到家庭群', all, targets) as any).help, /找不到來源/);
+  assert.match((crossIntent('跨組公告：把家庭群的行程發到家庭群', all, targets) as any).help, /同一個/);
+  assert.match((crossIntent('跨組公告', all, targets) as any).help, /請這樣說/);
+  assert.match((crossIntent('跨組公告：把家庭群發到親戚群', all, targets) as any).help, /請這樣說/);
+  // Only organised records are passed on, as short labelled lines.
+  assert.deepEqual(
+    crossLines([
+      { kind: 'todo', day: null, title: '訂餐廳', amount: null },
+      { kind: 'expense', day: '2026-11-28', title: '午餐', amount: 120 },
+      { kind: 'life', day: '2026-11-27', title: '復健', amount: null },
+      { kind: 'event', day: '2026-11-30', title: '開會', amount: null },
+    ]),
+    ['待辦：訂餐廳', '支出 11-28：午餐 120 元', '生活紀錄 11-27：復健'],
+  );
+});

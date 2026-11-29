@@ -13,6 +13,7 @@ import {
   pickGroupMessage,
 } from './group-intent.ts';
 import { noticeCard, quotaCard } from './onboarding.ts';
+import { crossIntent, crossLines } from './cross-intent.ts';
 import {
   apricoKey,
   bindGroup,
@@ -67,13 +68,13 @@ const taipeiDay = (offset = 0) =>
 export async function upcomingEvents(sourceId: string | null, days = 7) {
   let q = db
     .from(T('records'))
-    .select('day,time,title')
+    .select('day,time,title,place')
     .eq('kind', 'event')
     .gte('day', taipeiDay())
     .lte('day', taipeiDay(days));
   if (sourceId) q = q.eq('source_id', sourceId);
   const { data } = await q.order('day', { ascending: true }).limit(40);
-  return (data ?? []) as { day: string; time: string; title: string }[];
+  return (data ?? []) as { day: string; time: string; title: string; place?: string }[];
 }
 
 async function compose(mode: 'polish' | 'write' | 'ask', requestId: string, extra: object) {
@@ -105,8 +106,8 @@ export async function aprDigest(requestId: string, messages: unknown[], focus = 
 
 export const fmt = (iso: string) =>
   new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 16);
-export const eventLine = (e: { day: string; time: string; title: string }) =>
-  `${e.day.slice(5)} ${e.time} ${e.title}`.replace('  ', ' ');
+export const eventLine = (e: { day: string; time: string; title: string; place?: string }) =>
+  `${e.day.slice(5)} ${e.time} ${e.title}${e.place ? `＠${e.place}` : ''}`.replace('  ', ' ');
 
 /** Bind a group (owner only), keeping LINE's group name for the owner's list. */
 export async function bindNamedGroup(line: Line, source: any) {
@@ -270,6 +271,47 @@ async function runCall(
   await reply(noticeCard(title, answer || '暫時無法回答，請稍後再試。'));
 }
 
+/**
+ * 跨組公告: the only path on which one conversation's records reach another group. Owner only,
+ * from the 1:1 chat. The AI sees the SOURCE's organised records and nothing else (no raw chat
+ * lines), writes a draft, and nothing is sent until the owner presses 送出 on the card that
+ * names both ends.
+ */
+async function crossSend(want: NonNullable<ReturnType<typeof crossIntent>>, userId: string, reply: Reply, line: Line, rid: string) {
+  if ('help' in want) {
+    await reply(noticeCard('📢 跨組公告', want.help));
+    return true;
+  }
+  const source = want.from.id === 'me' ? userId : want.from.id;
+  const { data } = await db
+    .from(T('records'))
+    .select('kind,day,title,amount')
+    .eq('source_id', source)
+    .neq('kind', 'event')
+    .gte('created_at', new Date(Date.now() - 14 * 86400000).toISOString())
+    .order('created_at', { ascending: false })
+    .limit(40);
+  const r = await compose('write', `cross-${rid}`, {
+    text: `請依下面的資料，寫一則要發到另一個群組的公告，內容是：${want.what}。只寫和這個內容有關的資料，其他不要提。`,
+    events: await upcomingEvents(source, 14),
+    todos: crossLines(data ?? []),
+  });
+  if (r.status === 402) {
+    await reply(quotaCard(env('APRICO_SUBSCRIBE_URL')));
+    return true;
+  }
+  if (!r.text) {
+    await reply(noticeCard('暫時無法撰寫', '請稍後再試。'));
+    return true;
+  }
+  await setPending(userId, { groupSend: { text: r.text, groupId: want.to.group_id, name: want.to.name } });
+  await reply(
+    noticeCard('📢 跨組公告', `來源：${want.from.name}\n發到：${want.to.name}\n\n下面是草稿，按「送出」才會發到〈${want.to.name}〉。`),
+    groupConfirmCard(want.to.name || '群組', r.text, await memberCount(line, want.to.group_id)),
+  );
+  return true;
+}
+
 /** The owner's 「發到群組：…」 in the 1:1 chat. Returns false when the text is something else. */
 export async function ownerGroupSend(
   text: string,
@@ -280,7 +322,10 @@ export async function ownerGroupSend(
   allowed?: (groupId: string) => boolean,
 ) {
   // With orbs, only groups whose lit orb has a 「公告」 piece (or that no orb is set to) take announcements.
-  const groups = (await listGroups()).filter((g) => !allowed || allowed(g.group_id));
+  const all = await listGroups();
+  const groups = all.filter((g) => !allowed || allowed(g.group_id));
+  const cross = crossIntent(text, all, groups);
+  if (cross) return crossSend(cross, userId, reply, line, rid);
   const want = groupSendIntent(text, groups);
   if (!want) return false;
   if ('none' in want) {
@@ -297,14 +342,21 @@ export async function ownerGroupSend(
   }
   let body = want.text;
   if (want.ai) {
-    const events = await upcomingEvents(null, 14);
-    const { data } = await db
-      .from(T('records'))
-      .select('title')
-      .eq('kind', 'todo')
-      .gte('created_at', new Date(Date.now() - 14 * 86400000).toISOString())
-      .order('created_at', { ascending: false })
-      .limit(20);
+    // The AI may only draw on what that one group itself recorded: nothing from the owner's
+    // own chat or from another group can end up in the announcement. Before the group is
+    // chosen it gets no records at all.
+    const gid = 'group' in want ? want.group.group_id : '';
+    const events = gid ? await upcomingEvents(gid, 14) : [];
+    const { data } = gid
+      ? await db
+          .from(T('records'))
+          .select('title')
+          .eq('kind', 'todo')
+          .eq('source_id', gid)
+          .gte('created_at', new Date(Date.now() - 14 * 86400000).toISOString())
+          .order('created_at', { ascending: false })
+          .limit(20)
+      : { data: [] };
     const r = await compose('write', `write-${rid}`, {
       text: want.text,
       events,

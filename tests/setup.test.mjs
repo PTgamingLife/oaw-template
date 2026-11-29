@@ -91,3 +91,48 @@ test('the health menu only takes over a missing default or our own old one', asy
   assert.equal(takeDefault('r-console', menus, 'cafe'), false);
   assert.equal(takeDefault('r-unknown', menus, 'cafe'), false);
 });
+
+test('supabase preflight: use, restore, create, share, or say why not', async () => {
+  const { chooseProject, spareProject, supabaseProject } = await import('../scripts/oaw-supabase.mjs');
+  const P = (id, name, status, created_at = '2026-01-01') => ({ id, name, status, created_at });
+  const list = [P('aaa', 'shop', 'ACTIVE_HEALTHY'), P('bbb', 'old', 'INACTIVE'), P('ccc', 'blog', 'ACTIVE_HEALTHY', '2026-06-01')];
+  assert.deepEqual(chooseProject('t1', 'aaa', list), { ref: 'aaa', restore: false, name: 'shop' });
+  assert.equal(chooseProject('t1', 'bbb', list).restore, true);
+  assert.match(chooseProject('t1', 'zzz', list).error, /看不到專案 zzz/);
+  assert.deepEqual(chooseProject('t1', '', list), { create: true });
+  // An earlier run made the project but could not remember it.
+  assert.equal(chooseProject('t1', '', [...list, P('ddd', 't1-oa', 'COMING_UP')]).ref, 'ddd');
+  // A token that may not list projects: behave as before.
+  assert.deepEqual(chooseProject('t1', 'aaa', null), { ref: 'aaa', restore: false });
+  assert.equal(spareProject(list).id, 'ccc');
+  assert.equal(spareProject([P('bbb', 'old', 'INACTIVE')]), null);
+
+  const run = (routes) => {
+    const calls = [];
+    const sb = async (path, o = {}) => {
+      calls.push(`${o.method ?? 'GET'} ${path}`);
+      const r = routes[`${o.method ?? 'GET'} ${path}`];
+      if (r instanceof Error) throw r;
+      return r ?? {};
+    };
+    return { calls, go: (opts = {}) => supabaseProject(sb, { px: 't1', known: '', org: '', region: 'ap-northeast-1', pass: 'p', ...opts }) };
+  };
+  const full = Error('api.supabase.com/v1/projects → HTTP 400：The following organization members have reached their maximum limits for the number of active free projects');
+  // Free plan full: the newest working project takes the app in.
+  let t = run({ 'GET /v1/organizations': [{ id: 'o1' }], 'GET /v1/projects': list, 'POST /v1/projects': full });
+  assert.deepEqual(await t.go(), { ref: 'ccc', reused: 'blog' });
+  // Full and nothing to share: a plain reason.
+  t = run({ 'GET /v1/organizations': [{ id: 'o1' }], 'GET /v1/projects': [], 'POST /v1/projects': full });
+  await assert.rejects(t.go(), /最多 2 個專案/);
+  // No organization yet: one is made first.
+  t = run({ 'GET /v1/organizations': [], 'GET /v1/projects': [], 'POST /v1/organizations': { id: 'o9' }, 'POST /v1/projects': { id: 'new' } });
+  assert.deepEqual(await t.go(), { ref: 'new', reused: '' });
+  assert.ok(t.calls.includes('POST /v1/organizations'));
+  // A paused project of ours is restored, never replaced.
+  t = run({ 'GET /v1/organizations': [{ id: 'o1' }], 'GET /v1/projects': list });
+  assert.deepEqual(await t.go({ known: 'bbb' }), { ref: 'bbb', reused: '' });
+  assert.ok(t.calls.includes('POST /v1/projects/bbb/restore') && !t.calls.includes('POST /v1/projects'));
+  // A dead token is named before anything is created.
+  t = run({ 'GET /v1/organizations': Error('api.supabase.com/v1/organizations → HTTP 401：Unauthorized') });
+  await assert.rejects(t.go(), /Supabase Token 不能用（HTTP 401：Unauthorized）/);
+});

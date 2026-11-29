@@ -243,7 +243,7 @@ async function handle(event: any, line: ReturnType<typeof lineClient>) {
   // 「發到群組：…」: an announcement to a bound group, confirmed before it is sent.
   if (
     owner === userId &&
-    /^發到/.test(event.message.text.trim()) &&
+    /^(發到|跨組公告)/.test(event.message.text.trim()) &&
     (await ownerGroupSend(
       event.message.text,
       userId,

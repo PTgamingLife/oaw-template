@@ -9,6 +9,7 @@ import {
   cleanTemplate,
   explainPiece,
   FACES,
+  hasGroup,
   defaultOrbs,
   localIssues,
   menuButtons,
@@ -20,6 +21,7 @@ import {
 } from './orb-model.ts';
 import { cronAt, cronJobs } from './orb-logic.ts';
 import { DEFAULT_PERSONA } from './persona.ts';
+import { templateList, templateOrb } from './orb-templates.ts';
 import { PX } from './px.ts';
 import { DIGEST_TIME } from './outward-model.ts';
 import { apricoKey, db, env, loadDaily, outwardRow, T } from './store.ts';
@@ -44,7 +46,7 @@ export async function loadOrbs(): Promise<Orb[]> {
     try {
       return [cleanOrb(row, slot, groups)];
     } catch {
-      return slot === 4 ? [] : [{ ...base[slot - 1], on: false, pieces: [], links: [], target: '' }];
+      return slot === 4 ? [] : [{ ...base[slot - 1], on: false, pieces: [], links: [], targets: [], target: '' }];
     }
   });
 }
@@ -83,6 +85,7 @@ async function view(orbs: Orb[]) {
     // 性格: the built-in text, and the owner's shared edit ('' = never edited, follows updates).
     persona: { default: DEFAULT_PERSONA, shared: await sharedPersona() },
     buttons: menuButtons(orbs),
+    templates: templateList(),
     // What every configured piece really does, written from its settings: { slot: { pieceId: text } }.
     real: Object.fromEntries(
       orbs.map((o) => [o.slot, Object.fromEntries(o.pieces.filter((p) => p.params).map((p) => [p.id, explainPiece(p, o)]))]),
@@ -106,8 +109,10 @@ async function askOrb(orb: Orb, answers: Record<string, unknown>, request: strin
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       requestId,
+      // This app waits long enough (below) for the model that thinks first.
+      patient: true,
       // No conversation chosen yet: treat it as a group so group-only pieces can be proposed.
-      target: orb.target === 'me' ? 'me' : 'group',
+      target: !hasGroup(orb) && orb.targets.length ? 'me' : orb.targets.includes('me') ? 'both' : 'group',
       // 顯示介面: the AI picks one layout from this face's list (never anything else).
       ...(orb.face ? { face: orb.face, templates: FACES[orb.face], template: orb.template } : {}),
       // The owner's request in plain words (長按光球).
@@ -121,7 +126,8 @@ async function askOrb(orb: Orb, answers: Record<string, unknown>, request: strin
           : {}),
       })),
     }),
-    signal: AbortSignal.timeout(60000),
+    // 光球設定 runs on the model that thinks first: it may take up to two minutes.
+    signal: AbortSignal.timeout(130000),
   }).catch(() => null);
   if (res?.status === 402) throw Error('points_insufficient');
   if (res?.status === 429) throw Error('rate_limited');
@@ -149,6 +155,13 @@ export async function orbAction(action: string, body: any, requestId: string) {
     await saveOrb(orb);
   };
 
+  if (action === 'orb_template') {
+    // A ready-made set of pieces replaces what is on the orb (the page asked first).
+    const made = templateOrb(String(body.id ?? ''), orbs[at]);
+    if (!made) throw Error('orb_invalid');
+    await put(made);
+    return { ...(await view(orbs)), timed: await syncCron(orbs) };
+  }
   if (action === 'orb_toggle') {
     const orb = orbs[at];
     if (body.on === true && !orbReady(orb, orbs)) throw Error('orb_not_ready');
@@ -170,8 +183,9 @@ export async function orbAction(action: string, body: any, requestId: string) {
     return { proposal: cleanPlan(data, orb), note: typeof data.note === 'string' ? data.note.slice(0, 300) : '' };
   }
   if (action === 'orb_save') {
-    // A draft: an orb that is no longer complete goes dark until it is confirmed again.
-    await put({ ...orb, on: orb.on && orbReady(orb, orbs) });
+    // A draft: the orb stays lit. A piece whose words changed has no settings until 確認,
+    // so only that piece rests; the others keep running.
+    await put({ ...orb, on: orb.on && !localIssues(orb, orbs).length });
     return { ...(await view(orbs)), timed: await syncCron(orbs) };
   }
   if (action !== 'orb_check') throw Error('unknown_action');
@@ -179,8 +193,13 @@ export async function orbAction(action: string, body: any, requestId: string) {
   let issues: Issue[] = localIssues(orb, orbs);
   let note = '';
   let plan = cleanPlan(null, orb);
-  if (!issues.length) {
-    const answers = body.answers && typeof body.answers === 'object' ? body.answers : {};
+  const answers = body.answers && typeof body.answers === 'object' ? body.answers : {};
+  const asked = typeof body.request === 'string' && body.request.trim();
+  // Nothing to work out: every piece already has its settings (a template, or an orb that
+  // was confirmed before) and the owner asked for nothing. No AI call, no quota.
+  // A changed 顯示介面 still goes to the AI, which picks the layout that fits the pieces.
+  const settled = orb.pieces.every((p) => p.params) && !asked && !Object.keys(answers).length && orbs[at].face === orb.face;
+  if (!issues.length && !settled) {
     const data = await askOrb(orb, answers, typeof body.request === 'string' ? body.request : '', requestId);
     plan = cleanPlan(data, orb);
     for (const p of orb.pieces) {
@@ -197,10 +216,13 @@ export async function orbAction(action: string, body: any, requestId: string) {
         });
     }
     orb.template = cleanTemplate(orb.face, data.template ?? orb.template);
+    // Now that every reminder's kind is known, the data-source check can speak.
+    if (!issues.length) issues = localIssues(orb, orbs);
     note = issues.length || typeof data.note !== 'string' ? '' : data.note.slice(0, 300);
   }
   // Confirming never lights the orb by itself; the owner presses 啟動 (orb_toggle) after this.
-  await put({ ...orb, on: orb.on && !issues.length });
+  // A lit orb stays lit while the AI still has a question: only the piece it asks about rests.
+  await put({ ...orb, on: orb.on && !localIssues(orb, orbs).length });
   await syncCron(orbs);
   // `proposal`: pieces the AI suggests adding or removing; shown to the owner, applied only on agreement.
   // `does`: what each piece will really do, written from its settings (not the AI's wording).

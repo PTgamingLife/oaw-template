@@ -57,7 +57,9 @@ export function tray(ui, cur, state, on) {
         b.addEventListener('click', () => !held() && on.add(type));
         row.append(b);
       }
-      return body.replaceChildren(h('p', {}, '點拼圖放到上面的平面；長按拼圖看說明。'), row);
+      const tpl = h('button', { class: 'btn3d ghost small', id: 'tpl-open', type: 'button' }, '📋 從模板開始');
+      tpl.addEventListener('click', () => templateSheet(ui, cur, state, on.placed));
+      return body.replaceChildren(h('p', {}, '點拼圖放到上面的平面；長按拼圖看說明。不知道怎麼拼，可以先選一個模板再改。'), row, tpl);
     }
     if (pick.value === 'face') {
       const row = h('div', { class: 'faces' });
@@ -131,10 +133,77 @@ export function addGroupHelp(ui, basicId, refresh) {
   sheet('新增群組', '官方帳號沒有辦法用連結自己加入群組，要由群組成員邀請它。', [['我綁定好了', refresh], ['先不用', null, 'ghost']], [h('ol', { class: 'steps' }, steps.map((t) => h('li', {}, t)))], true);
 }
 
+/**
+ * 模板: ready-made sets of pieces (from the server). Picking one replaces what is on the orb,
+ * after asking when the orb is not empty. The pieces arrive with their settings, so no AI is used.
+ */
+export function templateSheet(ui, cur, state, placed) {
+  const { h, sheet, server } = ui;
+  const place = async (t) => {
+    if (!(await server('orb_template', { slot: cur.slot, id: t.id }, '放上拼圖…'))) return;
+    placed(t);
+  };
+  const list = h(
+    'div',
+    { class: 'tpls' },
+    (state.templates ?? []).map((t) => {
+      const b = h(
+        'button',
+        { class: 'tpl', type: 'button' },
+        h('b', {}, t.name, h('i', {}, t.where === 'me' ? '個人對話' : '群組')),
+        h('small', {}, t.blurb),
+        h('span', {}, t.pieces.map((p) => TYPES[p.type][0]).join('・')),
+      );
+      b.addEventListener('click', () => {
+        b.closest('.scrim')?.remove();
+        if (!cur.pieces.length) return place(t);
+        sheet(`換成「${t.name}」？`, '這顆光球目前的拼圖會被模板取代，光球會先關閉，等你看過再啟動。', [['取代', () => place(t)], ['取消', null, 'ghost']], [], true);
+      });
+      return b;
+    }),
+  );
+  sheet('從模板開始', '選一個最接近的，放好之後每片拼圖都可以再改。模板本身不用 AI 額度。', [['取消', null, 'ghost']], [list]);
+}
+
+/**
+ * 對話對象: an orb may serve several conversations, and a conversation may have several orbs.
+ * `changed()` marks the orb edited; `refresh()` reads the group list again.
+ */
+export function targetPicker(ui, cur, state, targets, changed, refresh) {
+  const { h, sheet } = ui;
+  const btn = h('button', { id: 'orb-target', type: 'button', 'aria-haspopup': 'dialog' });
+  const draw = () => (btn.textContent = cur.targets.map((id) => targets().find((t) => t.id === id)?.name).filter(Boolean).join('、') || '請選擇…');
+  const open = () => {
+    const list = h(
+      'div',
+      { class: 'checks' },
+      targets().map((t) => {
+        const others = state.orbs.filter((o) => o.slot !== cur.slot && o.slot <= 3 && (o.targets ?? [o.target]).includes(t.id)).map((o) => o.name);
+        const box = h('input', { type: 'checkbox', value: t.id });
+        box.checked = cur.targets.includes(t.id);
+        return h('label', {}, box, h('span', {}, t.name, others.length ? h('small', {}, `${others.join('、')}也在這個對話`) : null));
+      }),
+    );
+    sheet('對話對象（可複選）', '這顆光球的拼圖會在每個勾選的對話運作。「統計」「公告」只在群組運作；「學習」「卜卦」只在個人對話運作。', [
+      ['好了', () => {
+        cur.targets = [...list.querySelectorAll('input:checked')].map((i) => i.value);
+        cur.target = cur.targets[0] ?? '';
+        changed();
+        draw();
+      }],
+      ['＋ 新增群組', () => addGroupHelp(ui, window.OAW?.basicId, async () => (await refresh()) && open()), 'ghost'],
+      ['取消', null, 'ghost'],
+    ], [list]);
+  };
+  btn.addEventListener('click', open);
+  draw();
+  return btn;
+}
+
 /** Long-press on an orb: say in plain words what it should do, or switch it on and off. */
 export function adjustSheet(ui, o, act) {
   const { h, sheet } = ui;
-  const ready = o.pieces.length && o.target && o.pieces.every((p) => p.params);
+  const ready = o.pieces.length && (o.targets?.length || o.target) && o.pieces.every((p) => p.params);
   const ta = h('textarea', {
     id: 'adjust-text',
     rows: '3',

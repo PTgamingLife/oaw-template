@@ -1,14 +1,38 @@
 // 行事曆 page (?view=calendar): the owner's recorded events by month, with the chat each one
-// came from. Read-only except for removing a wrong entry.
+// came from. The owner can add an event, change one, or remove a wrong entry.
 import { listGroups } from './groups.ts';
+import { mapUrl } from './ics.ts';
 import { db, ownerId, T } from './store.ts';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
+/** An event typed on the page, cleaned. Throws `invalid_event`. */
+export function cleanEvent(v: any) {
+  const title = typeof v?.title === 'string' ? v.title.trim().slice(0, 80) : '';
+  const day = typeof v?.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.day) && !Number.isNaN(Date.parse(v.day)) ? v.day : '';
+  if (!title || !day) throw Error('invalid_event');
+  return {
+    day,
+    time: typeof v.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time) ? v.time : '',
+    title,
+    place: typeof v.place === 'string' ? v.place.trim().slice(0, 80) : '',
+  };
+}
+
 export async function calendarAction(action: string, body: any) {
-  if (action === 'cal_delete') {
+  const idOf = () => {
     if (!Number.isSafeInteger(body.id) || body.id < 1) throw Error('invalid_event');
-    await db.from(T('records')).delete().eq('id', body.id).eq('kind', 'event');
+    return body.id as number;
+  };
+  if (action === 'cal_delete') await db.from(T('records')).delete().eq('id', idOf()).eq('kind', 'event');
+  if (action === 'cal_add') {
+    // Added by hand: it belongs to the owner's own chat, like something they told the secretary.
+    const { error } = await db.from(T('records')).insert({ kind: 'event', ...cleanEvent(body.event), amount: null, source_id: await ownerId() });
+    if (error) throw Error('event_save_failed');
+  }
+  if (action === 'cal_edit') {
+    const { error } = await db.from(T('records')).update(cleanEvent(body.event)).eq('id', idOf()).eq('kind', 'event');
+    if (error) throw Error('event_save_failed');
   }
   const month: string = MONTH.test(body.month ?? '')
     ? body.month
@@ -19,7 +43,7 @@ export async function calendarAction(action: string, body: any) {
   const [{ data }, groups, owner] = await Promise.all([
     db
       .from(T('records'))
-      .select('id,day,time,title,source_id')
+      .select('id,day,time,title,place,source_id')
       .eq('kind', 'event')
       .gte('day', first)
       .lt('day', next)
@@ -37,6 +61,8 @@ export async function calendarAction(action: string, body: any) {
       day: e.day,
       time: e.time,
       title: e.title,
+      place: e.place ?? '',
+      map: e.place ? mapUrl(e.place) : '',
       from: !e.source_id || e.source_id === owner ? '個人' : (names.get(e.source_id) ?? '群組'),
     })),
   };

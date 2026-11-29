@@ -1,13 +1,44 @@
 // Pure runtime helpers for 光球 (testable with Node): which orb answers a conversation,
 // the database cron jobs a set of orbs needs, and the arithmetic of a 「統計」 tally.
-import type { Orb, Piece } from './orb-model.ts';
+import { GROUP_ONLY, ME_ONLY, type Orb, type Piece } from './orb-model.ts';
 import { addMinutes, NIGHT_WAIT_MINUTES, type Daily } from './daily-model.ts';
 
-/** The lit orb of one conversation ('me' or a group id), if any. */
-export const orbFor = (orbs: Orb[], target: string) =>
-  orbs.find((o) => o.on && o.target === target) ?? null;
+/** The lit orbs serving one conversation ('me' or a group id), in slot order. */
+export const orbsFor = (orbs: Orb[], target: string) =>
+  orbs.filter((o) => o.on && o.targets.includes(target));
+/**
+ * One conversation as a single orb: the confirmed pieces of every lit orb serving it, minus
+ * the ones that cannot run there (group-only pieces in the owner's chat and the reverse).
+ * Name, face and 性格 are the first orb's, and `pieceOf` finds the first orb's piece, so when
+ * two orbs disagree the lower slot wins. `parts` keeps the real orbs (each has its own 指令).
+ */
+export function orbFor(orbs: Orb[], target: string): (Orb & { parts: Orb[] }) | null {
+  const out = target === 'me' ? GROUP_ONLY : ME_ONLY;
+  const parts = orbsFor(orbs, target).map((o) => ({
+    ...o,
+    target,
+    targets: [target],
+    pieces: o.pieces.filter((p) => p.params && !out.includes(p.type)),
+  }));
+  return parts.length ? { ...parts[0], pieces: parts.flatMap((o) => o.pieces), parts } : null;
+}
+/**
+ * Two lit orbs may hold the same 定時提醒 for one conversation (for example the first orb and
+ * a template placed on another). True when an earlier one (lower slot, then lower piece id)
+ * already sends exactly this at this time to `target`, so this one stays quiet there.
+ */
+export function pushTwin(orbs: Orb[], orb: Orb, piece: Piece, target: string) {
+  const sig = (p: Piece) => p.type === 'push' && p.params && ['time', 'day', 'show', 'say'].map((k) => p.params![k] ?? '').join('|');
+  const mine = sig(piece);
+  return (
+    Boolean(mine) &&
+    orbsFor(orbs, target).some((o) =>
+      o.pieces.some((p) => sig(p) === mine && (o.slot < orb.slot || (o.slot === orb.slot && p.id < piece.id))),
+    )
+  );
+}
 /** True when some orb (lit or not) is set to this conversation. */
-export const orbClaims = (orbs: Orb[], target: string) => orbs.some((o) => o.target === target);
+export const orbClaims = (orbs: Orb[], target: string) => orbs.some((o) => o.targets.includes(target));
 export const pieceOf = (orb: Orb | null, type: Piece['type']) =>
   orb?.pieces.find((p) => p.type === type && p.params) ?? null;
 

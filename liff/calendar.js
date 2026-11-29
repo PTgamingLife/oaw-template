@@ -1,5 +1,6 @@
 // ?view=calendar — 行事曆: a month grid of the events the secretary recorded. Tap a day to
-// see its events and which chat each came from; a wrong entry can be removed (PIN).
+// see its events and which chat each came from. The owner can add an event, change one (time,
+// title, place) or remove a wrong entry (PIN). A place opens Google Maps.
 import { securityMessage } from './security.js';
 
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
@@ -31,8 +32,36 @@ export async function calendarView(h, show, call) {
   const today = todayTaipei();
   let month = today.slice(0, 7),
     picked = today,
-    events = [];
+    events = [],
+    editing = null; // null, 'new', or the id of the event being changed
   const status = h('p', { class: 'cal-note' });
+
+  /** The add / change form. Saving sends the whole event; the server checks every value. */
+  function form(e) {
+    const field = (label, attrs, value) => {
+      const input = h('input', attrs);
+      input.value = value ?? '';
+      return [h('label', {}, h('span', {}, label), input), input];
+    };
+    const [dayRow, day] = field('日期', { type: 'date', required: '' }, e?.day ?? picked);
+    const [timeRow, time] = field('時間（不填就是整天）', { type: 'time' }, e?.time);
+    const [titleRow, title] = field('行程', { type: 'text', maxlength: '80', placeholder: '例如：和王經理開會', required: '' }, e?.title);
+    const [placeRow, place] = field('地點（可不填）', { type: 'text', maxlength: '80', placeholder: '例如：台北 101、信義路五段 7 號' }, e?.place);
+    const save = h('button', { class: 'cal-save', type: 'submit' }, e ? '儲存修改' : '加入行事曆');
+    const cancel = h('button', { class: 'cal-cancel', type: 'button' }, '取消');
+    cancel.addEventListener('click', () => ((editing = null), render()));
+    const box = h('form', { class: 'cal-form' }, titleRow, dayRow, timeRow, placeRow, h('div', { class: 'cal-acts' }, cancel, save));
+    box.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      if (!title.value.trim() || !day.value) return;
+      const event = { day: day.value, time: time.value, title: title.value.trim(), place: place.value.trim() };
+      editing = null;
+      picked = event.day;
+      month = event.day.slice(0, 7);
+      await load(e ? 'cal_edit' : 'cal_add', { event, ...(e ? { id: e.id } : {}) });
+    });
+    return box;
+  }
 
   async function load(action = 'cal_month', extra = {}) {
     try {
@@ -40,7 +69,8 @@ export async function calendarView(h, show, call) {
       events = r.events;
       status.textContent = '';
     } catch (e) {
-      if (e.message !== 'pin_cancelled') status.textContent = securityMessage(e.message);
+      if (e.message !== 'pin_cancelled')
+        status.textContent = { invalid_event: '請填行程和日期。', event_save_failed: '沒有存成功，請再試一次。' }[e.message] ?? securityMessage(e.message);
     }
     render();
   }
@@ -75,10 +105,12 @@ export async function calendarView(h, show, call) {
         String(Number(day.slice(8))),
         h('i', { class: n ? 'dot' : '' }),
       );
-      b.addEventListener('click', () => ((picked = day), render()));
+      b.addEventListener('click', () => ((picked = day), (editing = null), render()));
       grid.append(b);
     }
     const list = byDay.get(picked) ?? [];
+    const add = h('button', { class: 'cal-add', type: 'button' }, '＋ 新增');
+    add.addEventListener('click', () => ((editing = 'new'), render()));
     const dayTitle = `${Number(picked.slice(5, 7))} 月 ${Number(picked.slice(8))} 日（${WEEK[new Date(picked + 'T00:00:00Z').getUTCDay()]}）`;
     stage.replaceChildren(
       h(
@@ -96,20 +128,32 @@ export async function calendarView(h, show, call) {
       h(
         'section',
         { class: 'cal-card' },
-        h('h2', {}, dayTitle),
+        h('div', { class: 'cal-head' }, h('h2', {}, dayTitle), editing === 'new' ? null : add),
+        editing === 'new' ? form(null) : null,
         list.length
           ? list.map((e) => {
+              if (editing === e.id) return form(e);
               const del = h('button', { class: 'cal-del', type: 'button', 'aria-label': `刪除 ${e.title}` }, '刪除');
               del.addEventListener('click', () => load('cal_delete', { id: e.id }));
+              const edit = h('button', { class: 'cal-edit', type: 'button', 'aria-label': `修改 ${e.title}` }, '修改');
+              edit.addEventListener('click', () => ((editing = e.id), render()));
               return h(
                 'div',
                 { class: 'cal-event' },
                 h('time', {}, e.time || '整天'),
-                h('div', {}, h('b', {}, e.title), h('small', {}, e.from)),
-                del,
+                h(
+                  'div',
+                  {},
+                  h('b', {}, e.title),
+                  e.place ? h('a', { class: 'cal-place', href: e.map, target: '_blank', rel: 'noopener' }, `📍 ${e.place}`) : null,
+                  h('small', {}, e.from),
+                ),
+                h('div', { class: 'cal-btns' }, edit, del),
               );
             })
-          : h('p', { class: 'cal-note' }, '這天沒有行程。把行程傳給秘書，晚上整理後就會出現在這裡。'),
+          : editing === 'new'
+            ? null
+            : h('p', { class: 'cal-note' }, '這天沒有行程。按「＋ 新增」直接加，或把行程傳給秘書，晚上整理後就會出現在這裡。'),
       ),
       status,
     );

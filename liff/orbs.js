@@ -1,9 +1,9 @@
-// ?view=orbs — 我的 AI 秘書: three orbs float above the secretary. Each orb is one
-// conversation (the owner's 1:1 chat or a bound group) and holds puzzle pieces. 確認 sends the
+// ?view=orbs — 我的 AI 秘書: three orbs float above the secretary. Each orb serves one or more
+// conversations (the owner's 1:1 chat, bound groups) and holds puzzle pieces. 確認 sends the
 // pieces to the AI, which asks back about anything missing; only a complete orb can be lit.
 import { securityMessage } from './security.js';
 import { fourthOrb } from './outward-orb.js';
-import { addGroupHelp, adjustSheet, doesList, doingCard, faceLabel, realLine, hold, planSheet, tray as trayView, TYPES } from './orb-extra.js';
+import { adjustSheet, doesList, doingCard, faceLabel, realLine, hold, planSheet, targetPicker, tray as trayView, TYPES } from './orb-extra.js';
 
 const MOODS = ['m-hop', 'm-tilt', 'm-spin', 'm-pop', 'm-proud', 'm-shy', 'm-sleep', 'm-step'];
 // Moods that already have a generated expression clip (the rest are added as they are made).
@@ -39,8 +39,15 @@ export async function orbsView(h, show, call) {
     linkFrom = null,
     pop = null,
     dirty = false,
+    base = '',
     moodTimer = 0;
   const targets = () => [{ id: 'me', name: '個人對話（我和秘書）' }, ...state.groups.map((g) => ({ id: g.id, name: `群組：${g.name}` }))];
+  // Every conversation an orb serves, as short names.
+  const where = (o) => (o.targets ?? [o.target]).map((id) => targets().find((t) => t.id === id)?.name.replace(/^群組：|（.*$/g, '')).filter(Boolean).join('、');
+  // Leaving the page (closing LINE's window, switching apps) keeps what was changed as a draft
+  // on this phone; opening that orb again brings it back, and 確認 or ← saves it for real.
+  const draft = (slot, v) => { try { return v === undefined ? JSON.parse(localStorage.getItem('oaw-orb-draft:' + slot)) : v ? localStorage.setItem('oaw-orb-draft:' + slot, JSON.stringify(v)) : localStorage.removeItem('oaw-orb-draft:' + slot); } catch { return null; } };
+  for (const ev of ['visibilitychange', 'pagehide']) addEventListener(ev, () => cur && dirty && draft(cur.slot, { orb: cur, base }), true);
 
   /* ---------- shared: sheet, busy, server calls ---------- */
   function sheet(title, text, actions, extra = [], center = false) {
@@ -148,12 +155,11 @@ export async function orbsView(h, show, call) {
     state.orbs
       .filter((o) => o.slot <= 3)
       .forEach((o) => {
-        const t = targets().find((t) => t.id === o.target);
         const b = h(
           'button',
           { class: 'orb' + (o.on ? '' : ' off'), type: 'button', 'aria-label': `${o.name}，${o.on ? '已開啟' : '未開啟'}` },
           h('span', { class: 'ball' }),
-          h('span', { class: 'tag' }, o.name + ' ', h('small', {}, o.on ? (t ? t.name.replace(/^群組：|（.*$/g, '') : '') : '未開啟')),
+          h('span', { class: 'tag' }, o.name + ' ', h('small', {}, o.on ? where(o) : '未開啟')),
         );
         const held = hold(b, () => orbSheet(o));
         b.addEventListener('click', () => !held() && board(o));
@@ -198,7 +204,7 @@ export async function orbsView(h, show, call) {
         h('h1', {}, '我的 AI 秘書'),
         h('p', { class: 'sub' }, '點光球設定功能，長按可以用說的調整，或開啟、關閉。'),
         h('div', { class: 'sky' }, orbBox, h('div', { class: 'mascot' }, img, clip)),
-        doingCard(h, state.orbs, (o) => targets().find((t) => t.id === o.target)?.name.replace(/^群組：|（.*$/g, ''), state.real),
+        doingCard(h, state.orbs, where, state.real),
         h(
           'div',
           { class: 'menu' },
@@ -258,29 +264,18 @@ export async function orbsView(h, show, call) {
   /* ---------- board ---------- */
   function board(o) {
     clearInterval(moodTimer);
-    cur = structuredClone(o);
+    // A draft only comes back onto the orb it was made from (nothing changed on the server since).
+    base = JSON.stringify(o);
+    const kept = draft(o.slot)?.base === base ? draft(o.slot).orb : null;
+    cur = kept ?? structuredClone(o);
     linkFrom = null;
-    dirty = false;
-    const sel = h('select', { id: 'orb-target' });
-    const fill = () => {
-      sel.replaceChildren(h('option', { value: '' }, '請選擇…'));
-      for (const t of targets()) {
-        const used = state.orbs.some((x) => x.slot !== cur.slot && x.target === t.id);
-        sel.append(h('option', { value: t.id, ...(used ? { disabled: '' } : {}) }, t.name + (used ? '（其他光球使用中）' : '')));
-      }
-      sel.append(h('option', { value: '+' }, '＋ 新增群組…'));
-      sel.value = cur.target;
-    };
-    fill();
-    sel.addEventListener('change', () => {
-      // After the owner bound a group, 「我綁定好了」 reads the list again so it shows up here.
-      if (sel.value === '+') return (sel.value = cur.target), addGroupHelp(ui, window.OAW?.basicId, async () => (await server('orb_list', {}, '讀取群組…')) && fill());
-      cur.target = sel.value;
-      dirty = true;
-    });
+    dirty = Boolean(kept);
+    cur.targets ??= cur.target ? [cur.target] : [];
+    // 對話對象 can be several; after binding a group the list is read again so it shows up.
+    const sel = targetPicker(ui, cur, state, targets, () => (dirty = true), () => server('orb_list', {}, '讀取群組…'));
     const back = h('button', { class: 'back', type: 'button', 'aria-label': '返回' }, '←');
     back.addEventListener('click', async () => {
-      if (dirty) await server('orb_save', { slot: cur.slot, orb: cur }, '儲存中…');
+      if (dirty && (await server('orb_save', { slot: cur.slot, orb: cur }, '儲存中…'))) draft(cur.slot, null);
       // A lit orb whose 顯示介面 changed needs its LINE menu cell redrawn.
       if (menuChanged()) await publishMenu(true);
       home();
@@ -289,6 +284,7 @@ export async function orbsView(h, show, call) {
     confirm.addEventListener('click', () => check({}));
     const tray = trayView(ui, cur, state, {
       change: () => (dirty = true),
+      placed: (t) => (draft(cur.slot, null), board(state.orbs.find((x) => x.slot === cur.slot)), notice(`「${t.name}」放好了`, (cur.targets.length ? '' : '請先在上面選「對話對象」。') + '看過之後按右上角「確認」就能啟動；想改哪一片，點它按「設定」。')),
       add: (type) => {
         if (type === 'command' && cur.pieces.some((p) => p.type === 'command'))
           return notice('每顆光球只能有一個「指令」', '一顆光球只需要一個暗號，所以只能放一片「指令」拼圖。');
@@ -303,8 +299,9 @@ export async function orbsView(h, show, call) {
         'section',
         { class: 'view' },
         h('div', { class: 'bar' }, back, h('h1', {}, cur.name), confirm),
-        h('label', { class: 'target' }, '對話對象', sel),
+        h('div', { class: 'target' }, '對話對象', sel),
         h('div', { id: 'plane' }, svg),
+        h('p', { id: 'lit-note', class: 'lit-note', hidden: '' }, '光球維持開啟。改過的拼圖先暫停，按右上角「確認」後照新的做；其他拼圖照常運作。'),
         h('details', { class: 'does', open: '' }, h('summary', {}, '這顆光球目前會做的事'), h('div', { id: 'does' })),
         tray,
       ),
@@ -324,7 +321,7 @@ export async function orbsView(h, show, call) {
     closePop();
     const box = stage.querySelector('#plane');
     box.querySelectorAll('.piece,.empty,.banner').forEach((n) => n.remove());
-    if (!cur.pieces.length) box.append(h('div', { class: 'empty' }, '還沒有拼圖。從下面點一片放上來。'));
+    if (!cur.pieces.length) box.append(h('div', { class: 'empty' }, '還沒有拼圖。從下面點一片放上來，或按「從模板開始」。'));
     for (const p of cur.pieces) {
       const b = h(
         'button',
@@ -342,6 +339,7 @@ export async function orbsView(h, show, call) {
       box.append(h('div', { class: 'banner' }, h('span', {}, `點另一片拼圖，和「${TYPES[linkFrom.type][0]}」連結；再點一次取消連結。`), done));
     }
     stage.querySelector('#does')?.replaceChildren(doesList(h, cur, state.real?.[cur.slot]));
+    stage.querySelector('#lit-note')?.toggleAttribute('hidden', !(cur.on && cur.pieces.some((p) => !p.params)));
     lines();
   }
   function lines() {
@@ -417,13 +415,19 @@ export async function orbsView(h, show, call) {
   function settings(p) {
     const ta = h('textarea', { id: 'piece-text', rows: '3', maxlength: '200', placeholder: TYPES[p.type][1] });
     ta.value = p.text;
+    // What is typed is kept as it is typed, so closing the sheet any other way loses nothing;
+    // only 取消 puts the old words (and their settings) back.
+    const was = { text: p.text, params: p.params };
+    ta.addEventListener('input', () => {
+      const v = ta.value.trim();
+      p.text = v;
+      p.params = v === was.text ? was.params : null;
+      dirty = true;
+      plane();
+    });
     sheet(`設定「${TYPES[p.type][0]}」`, '用一句話說這片拼圖要做什麼，AI 會幫你轉成設定。', [
-      ['儲存', () => {
-        const v = ta.value.trim();
-        if (v !== p.text) (p.text = v), (p.params = null), (dirty = true);
-        plane();
-      }],
-      ['取消', null, 'ghost'],
+      ['儲存', plane],
+      ['取消', () => (Object.assign(p, was), plane()), 'ghost'],
     ], [ta, realLine(h, p, state.real?.[cur.slot])]);
   }
 
@@ -434,6 +438,7 @@ export async function orbsView(h, show, call) {
     const r = await server('orb_check', { slot: cur.slot, orb: cur, answers }, 'AI 整理中…');
     if (!r) return plane();
     cur = structuredClone(state.orbs.find((o) => o.slot === cur.slot));
+    draft(cur.slot, null);
     dirty = false;
     plane();
     const first = r.issues[0];

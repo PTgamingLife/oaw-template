@@ -1,5 +1,5 @@
-// 光球 (orbs): each orb is one conversation — the owner's 1:1 chat ('me') or one bound group —
-// and holds puzzle pieces (fixed building blocks). The owner describes each piece in plain
+// 光球 (orbs): each orb serves one or more conversations — the owner's 1:1 chat ('me') and/or
+// bound groups — and a conversation may be served by several orbs. An orb holds puzzle pieces (fixed building blocks). The owner describes each piece in plain
 // words; Aprico's AI turns the words into `params` (never code). This file is pure: shapes,
 // validation, the default orb, local checks and the menu buttons. Testable with Node.
 
@@ -47,7 +47,8 @@ export type Orb = {
   slot: number; // 1–3 are the owner's; 4 is a hidden orb received from a 領航者 account
   name: string;
   on: boolean;
-  target: string; // '' | 'me' | LINE group id
+  targets: string[]; // the conversations it serves: 'me' and/or LINE group ids
+  target: string; // targets[0] or '' (kept for pages and data from before several were allowed)
   face: Face | ''; // 顯示介面; '' = none chosen yet (the menu cell shows 未設定介面)
   template: string; // a layout of `face`
   persona: string; // this conversation's own 性格; '' = use the shared one
@@ -143,7 +144,11 @@ function upgradePiece(p: any) {
 /** Validate an orb coming from the page or the database. Throws `orb_invalid`. */
 export function cleanOrb(v: any, slot: number, groups: string[]): Orb {
   if (!v || typeof v !== 'object') throw Error('orb_invalid');
-  const target = v.target === 'me' || groups.includes(v.target) ? v.target : '';
+  // A page from before several were allowed only changes `target`: when the two disagree, it wins.
+  const many = Array.isArray(v.targets) && (v.target === undefined || v.target === (v.targets[0] ?? ''));
+  const targets = [...new Set<string>(many ? v.targets : [v.target])]
+    .filter((t) => t === 'me' || groups.includes(t))
+    .slice(0, 8);
   const seen = new Set<number>();
   const pieces: Piece[] = (Array.isArray(v.pieces) ? v.pieces : []).slice(0, 12).flatMap((raw: any) => {
     const p = upgradePiece(raw);
@@ -176,7 +181,8 @@ export function cleanOrb(v: any, slot: number, groups: string[]): Orb {
     slot,
     name: str(v.name, 12) || `光球 ${slot}`,
     on: v.on === true,
-    target,
+    targets,
+    target: targets[0] ?? '',
     face,
     template: cleanTemplate(face, v.template),
     persona: str(v.persona, PERSONA_MAX),
@@ -197,7 +203,7 @@ export function cleanPlan(v: any, orb: Orb): Plan {
       const text = str(s?.text, 200);
       if (!PIECE_TYPES.includes(s?.type) || !text) return [];
       // 統計 and 公告 only make sense in a group; an orb takes one 指令.
-      if (orb.target === 'me' && (s.type === 'stats' || s.type === 'announce')) return [];
+      if (orb.targets.length && !hasGroup(orb) && GROUP_ONLY.includes(s.type)) return [];
       if (s.type === 'command') {
         if (command) return [];
         command = true;
@@ -238,6 +244,7 @@ export function defaultOrbs(): Orb[] {
       slot: 1,
       name: '光球 1',
       on: true,
+      targets: ['me'],
       target: 'me',
       face: 'calendar',
       template: 'month',
@@ -256,8 +263,8 @@ export function defaultOrbs(): Orb[] {
         [4, 5],
       ],
     },
-    { slot: 2, name: '光球 2', on: false, target: '', face: '', template: '', persona: '', pieces: [], links: [] },
-    { slot: 3, name: '光球 3', on: false, target: '', face: '', template: '', persona: '', pieces: [], links: [] },
+    { slot: 2, name: '光球 2', on: false, targets: [], target: '', face: '', template: '', persona: '', pieces: [], links: [] },
+    { slot: 3, name: '光球 3', on: false, targets: [], target: '', face: '', template: '', persona: '', pieces: [], links: [] },
   ];
 }
 
@@ -301,24 +308,30 @@ export function explainPiece(p: Piece, orb: Pick<Orb, 'target' | 'face'>): strin
   }
 }
 
+/** 統計 and 公告 only run in groups; 學習 and 卜卦 only in the owner's own chat. */
+export const GROUP_ONLY: PieceType[] = ['stats', 'announce'];
+export const ME_ONLY: PieceType[] = ['study', 'divine'];
+export const hasGroup = (orb: Pick<Orb, 'targets'>) => orb.targets.some((t) => t !== 'me');
+
 export type Issue = { piece: number | null; code: string; text: string };
 
 /** Checks that need no AI. An orb can only be lit when this returns []. */
 export function localIssues(orb: Orb, others: Orb[]): Issue[] {
   const out: Issue[] = [];
-  if (!orb.target) out.push({ piece: null, code: 'target', text: '這顆光球要用在哪個對話？請先選「對話對象」。' });
-  else if (others.some((o) => o.slot !== orb.slot && o.target === orb.target))
-    out.push({ piece: null, code: 'target_used', text: '這個對話已經被另一顆光球使用，一個對話只能對應一顆光球。' });
+  if (!orb.targets.length) out.push({ piece: null, code: 'target', text: '這顆光球要用在哪個對話？請先選「對話對象」。' });
   if (!orb.pieces.length) out.push({ piece: null, code: 'empty', text: '平面上還沒有拼圖，請先放一片上來。' });
   for (const p of orb.pieces)
     if (!p.text) out.push({ piece: p.id, code: 'no_text', text: `「${PIECE_NAME[p.type]}」還沒有設定內容。你想讓它做什麼？` });
-  const needs = orb.pieces.some((p) => ['organize', 'push'].includes(p.type));
+  // A 定時提醒 that sends a fixed sentence reads no records, so it needs no source. Until the
+  // AI has read a new reminder's words nobody knows which kind it is; it is checked again after.
+  const needs = orb.pieces.some((p) => p.type === 'organize' || (p.type === 'push' && p.params && !p.params.say));
   if (needs && !orb.pieces.some((p) => p.type === 'record' || p.type === 'stats'))
     out.push({ piece: null, code: 'no_source', text: '整理和定時提醒都需要資料來源，但這裡沒有「紀錄」拼圖。' });
-  if (orb.target === 'me' && orb.pieces.some((p) => p.type === 'announce' || p.type === 'stats'))
-    out.push({ piece: null, code: 'group_only', text: '「公告」和「統計」要用在群組，請把對話對象改成群組。' });
-  if (orb.target && orb.target !== 'me' && orb.pieces.some((p) => p.type === 'study' || p.type === 'divine'))
-    out.push({ piece: null, code: 'me_only', text: '「學習」和「卜卦」目前只能用在你自己的個人對話，請把對話對象改成個人對話。' });
+  // A piece that fits none of the chosen conversations would never run.
+  if (orb.targets.length && !hasGroup(orb) && orb.pieces.some((p) => GROUP_ONLY.includes(p.type)))
+    out.push({ piece: null, code: 'group_only', text: '「公告」和「統計」只在群組運作，請在對話對象加上一個群組。' });
+  if (orb.targets.length && !orb.targets.includes('me') && orb.pieces.some((p) => ME_ONLY.includes(p.type)))
+    out.push({ piece: null, code: 'me_only', text: '「學習」和「卜卦」只在你自己的個人對話運作，請在對話對象加上個人對話。' });
   return out;
 }
 
