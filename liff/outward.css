@@ -15,3 +15,9 @@ body.outward .feed-item { border-top: 1px solid #e4e7fb; padding: 10px 0; }
 body.outward .feed-item:first-of-type { border-top: 0; }
 body.outward .feed-item time { font-size: 13px; color: #6b6a8c; }
 body.outward .feed-item p { margin: 4px 0 0; white-space: pre-line; line-height: 1.7; }
+body.outward .bc-form { display: grid; gap: 10px; }
+body.outward .bc-form input, body.outward .bc-form textarea { width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 12px; border: 2px solid #c9cef2; border-radius: 14px; font: inherit; }
+body.outward .bc-preview { border-radius: 16px; overflow: hidden; border: 1px solid #e4e7fb; max-width: 300px; }
+body.outward .bc-head { background: #e4e8ff; padding: 12px 14px; font-weight: 700; color: #2b2a4a; }
+body.outward .bc-body { padding: 12px 14px; font-size: 14px; line-height: 1.7; white-space: pre-line; color: #2b2a4a; background: #fff; }
+body.outward .bc-btn { margin: 0 14px 14px; padding: 10px; border-radius: 10px; background: #5866d6; color: #fff; text-align: center; font-size: 14px; }
