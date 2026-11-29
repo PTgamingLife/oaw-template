@@ -34,6 +34,7 @@ import { db, T } from '../_shared/store.ts';
 import { acceptLink, aprLink, createLink, listLinks, pullInbox } from '../_shared/links.ts';
 import { afterStatus, STATUS_BODY } from '../_shared/pair.ts';
 import { isOutward, outwardAction, outwardFeed } from '../_shared/outward.ts';
+import { outwardMenus } from '../_shared/outward-menu.ts';
 import { announceIn, broadcastAction } from '../_shared/broadcast.ts';
 import { bookingAction, bookingSend, publicFeatures, saveFeatures } from '../_shared/booking.ts';
 import { scratchAction, scratchPlay } from '../_shared/scratch.ts';
@@ -327,6 +328,11 @@ Deno.serve(async (req) => {
     if (body.action === 'outward_feed') {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);
       return respond(await outwardFeed());
+    }
+    if (body.action === 'outward_menus') {
+      if (!isOwner) return respond({ error: 'owner_only' }, 403);
+      await guardOwner(user.sub, false);
+      return respond(await outwardMenus(user.sub, decodePng(body.image), decodePng(body.ownerImage)));
     }
     if (body.action === 'outward_get' || body.action === 'outward_save') {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);

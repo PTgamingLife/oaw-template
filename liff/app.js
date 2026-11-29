@@ -86,7 +86,7 @@ export function drawMenu(canvas, config, shape = config.shape ?? 0) {
   ctx.fillStyle = '#fffef9';
   ctx.fillRect(0, 0, 1200, 810);
   const areas = menuAreas(config.grid);
-  // config.fills (介面設計中心): a picture pattern per cell, used instead of the theme colour.
+  // config.fills (設計中心): a picture pattern per cell, used instead of the theme colour.
   const fill = (a) => config.fills?.[a.index] ?? config.colors[a.index % 4];
   paintCells(ctx, areas, config.grid, shape, fill, 1200, 810);
   ctx.textAlign = 'center';
@@ -140,6 +140,8 @@ async function adminView(me) {
     try {
       const image = canvas.toDataURL('image/png').split(',')[1];
       await call('publish_menu', { image, shape });
+      // 事業官方帳號: the owner keeps their own menu (with 設計中心 and 管理頁).
+      if (me.outward) await (await import('./owner-menu.js')).syncOwnerMenu(call, { ...me.config, shape }, drawMenu, canvas);
       status.textContent = '已發布。回到聊天室就能看到新的選單。';
     } catch (e) {
       status.textContent = `發布失敗（${e.message}），請稍後再試。`;
@@ -230,7 +232,7 @@ function calendarCard() {
 }
 
 // 更多設定: only what the orb page does not cover — quota, cross-account links, the PIN.
-// (The interface is designed on the 領航者版 outward account, in its 介面設計中心.)
+// (The interface is designed on the 領航者版 outward account, in its 設計中心.)
 async function settingsView() {
   document.body.classList.add('brand');
   const data = await call('settings', { view: 'secretary' });
@@ -280,7 +282,10 @@ async function main() {
   if (['orbs', 'outward'].includes(params.get('view'))) {
     if (!me.isOwner) return fail('只有這個帳號的管理者可以設定 AI 秘書。');
     // 領航者版 事業官方帳號: the owner manages the account here; the orbs live on the secretary.
-    if (me.outward || params.get('view') === 'outward') return (await import('./outward.js')).outwardView(h, show, call, me);
+    if (me.outward || params.get('view') === 'outward') {
+      if (me.outward) (await import('./owner-menu.js')).ownerMenuOnce(call, me.config, drawMenu);
+      return (await import('./outward.js')).outwardView(h, show, call, me);
+    }
     return (await import('./orbs.js')).orbsView(h, show, call);
   }
   if (params.get('view') === 'broadcast') {
@@ -296,7 +301,7 @@ async function main() {
     return (await import('./show.js')).showView(h, show, call, Number(params.get('slot')));
   }
   if (params.get('view') === 'design') {
-    if (!me.isOwner) return fail('只有這個帳號的管理者可以使用介面設計中心。');
+    if (!me.isOwner) return fail('只有這個帳號的管理者可以使用設計中心。');
     return (await import('./design.js')).designView(h, show, call, drawMenu, menuAreas);
   }
   if (params.get('view') === 'divine') {

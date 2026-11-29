@@ -1,4 +1,4 @@
-// 介面設計中心 (領航者版, ?view=design): the owner talks to the AI, a draft of the settings
+// 設計中心 (領航者版, ?view=design): the owner talks to the AI, a draft of the settings
 // changes on screen, and nothing goes live until 套用並發布. The AI returns a full settings
 // object (never code); it is validated here before the page ever sees it.
 import { THEMES, validateConfig, type Config } from './logic.ts';

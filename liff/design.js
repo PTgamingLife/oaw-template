@@ -1,4 +1,4 @@
-// ?view=design — 介面設計中心 (領航者版). Top: a live LINE preview (welcome card, the reply of
+// ?view=design — 設計中心 (領航者版). Top: a live LINE preview (welcome card, the reply of
 // the cell you tap, the real rich menu drawing). Bottom: a conversation with the AI that
 // edits a draft. Nothing goes live until 套用並發布 (PIN).
 import { takePositioning } from './positioning.js';
@@ -10,7 +10,7 @@ const MAX_SEND = 430 * 1024; // what is stored after shrinking
 const errorText = (code) =>
   ({
     pin_cancelled: '',
-    navigator_required: '介面設計中心是領航者版的功能。在這個官方帳號的聊天室輸入 Aprico 給你的解鎖碼，就能開啟。',
+    navigator_required: '設計中心是領航者版的功能。在這個官方帳號的聊天室輸入 Aprico 給你的解鎖碼，就能開啟。',
     points_insufficient: '本月 AI 額度已用完，暫時無法修改。',
     rate_limited: '操作太頻繁了，請一分鐘後再試。',
     design_failed: 'AI 這次沒有改成功，請換個說法再試一次。',
@@ -61,7 +61,7 @@ export async function designView(h, show, call, drawMenu, menuAreas) {
     opened = await call('design_open');
   } catch (e) {
     return stage.append(
-      h('h1', {}, '介面設計中心'),
+      h('h1', {}, '設計中心'),
       h('p', { class: 'd-note' }, errorText(e.message)),
       h('a', { class: 'btn3d ghost', href: '?view=orbs' }, '回我的 AI 秘書'),
     );
@@ -266,6 +266,8 @@ export async function designView(h, show, call, drawMenu, menuAreas) {
           if (image.length * 0.75 <= 950000) break;
         }
       await call('design_apply', { config: draft, image, type });
+      // 事業官方帳號: the owner keeps their own menu (with 設計中心 and 管理頁).
+      await (await import('./owner-menu.js')).syncOwnerMenu(call, { ...draft, colors: themes[draft.theme] }, drawMenu, canvas);
       saved = JSON.stringify(draft);
       history = [];
       say('✅ 已經發布，好友現在看到的就是這個版本。');
@@ -278,7 +280,7 @@ export async function designView(h, show, call, drawMenu, menuAreas) {
   });
 
   stage.append(
-    h('div', { class: 'd-top' }, h('a', { class: 'd-back', href: '?view=orbs', 'aria-label': '回我的 AI 秘書' }, '←'), h('h1', {}, '介面設計中心'), h('span', {}, '領航者版')),
+    h('div', { class: 'd-top' }, h('a', { class: 'd-back', href: '?view=orbs', 'aria-label': '回上一頁' }, '←'), h('h1', {}, '設計中心'), h('span', {}, '領航者版')),
     h('section', { class: 'd-phone', 'aria-label': 'LINE 預覽' }, h('header', {}, h('i', {}), title), chat, canvas),
     h(
       'section',

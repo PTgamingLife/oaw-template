@@ -50,7 +50,8 @@ export function lineClient(token: string, fetcher = fetch) {
       call(`/v2/bot/profile/${encodeURIComponent(userId)}`, undefined, 'GET'),
     /**
      * `onlyFor`: show the menu to that one user (the owner of a private secretary) and to
-     * nobody else; without it the menu is every friend's default.
+     * nobody else; without it the menu is every friend's default. `keepDefault`: the other
+     * friends keep the default menu they have (the owner's own menu on an outward account).
      */
     async publishMenu(
       menu: unknown,
@@ -58,6 +59,7 @@ export function lineClient(token: string, fetcher = fetch) {
       name: string,
       type = 'image/png',
       onlyFor = '',
+      keepDefault = false,
     ) {
       const { richmenus = [] } = await call('/v2/bot/richmenu/list', undefined, 'GET');
       const { richMenuId } = await call('/v2/bot/richmenu', menu);
@@ -69,7 +71,7 @@ export function lineClient(token: string, fetcher = fetch) {
       if (!up.ok) throw Error(`line_menu_image_${up.status}`);
       if (onlyFor) {
         await call(`/v2/bot/user/${encodeURIComponent(onlyFor)}/richmenu/${richMenuId}`, undefined, 'POST');
-        await call('/v2/bot/user/all/richmenu', undefined, 'DELETE').catch(() => null);
+        if (!keepDefault) await call('/v2/bot/user/all/richmenu', undefined, 'DELETE').catch(() => null);
       } else await call(`/v2/bot/user/all/richmenu/${richMenuId}`, undefined, 'POST');
       // Remove older menus of this OA app only after the new one is live.
       for (const m of richmenus)

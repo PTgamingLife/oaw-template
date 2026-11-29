@@ -1,4 +1,4 @@
-// Pure parts of the 介面設計中心: what the AI may change, and picture checks. Testable with Node.
+// Pure parts of the 設計中心: what the AI may change, and picture checks. Testable with Node.
 import { CARD_HEADS, CARD_SIZES, type Config } from './logic.ts';
 
 export const MAX_PHOTO = 600_000; // the page shrinks pictures before sending

@@ -15,7 +15,7 @@ export const db = createClient(
   { auth: { persistSession: false, autoRefreshToken: false } },
 );
 
-/** Pictures uploaded in the 介面設計中心 live in this OA app's own public storage bucket. */
+/** Pictures uploaded in the 設計中心 live in this OA app's own public storage bucket. */
 export const IMAGE_BUCKET = `${PX}-design`;
 export const IMAGE_BASE = `${Deno.env.get('SUPABASE_URL') ?? ''}/storage/v1/object/public/${IMAGE_BUCKET}/`;
 
@@ -26,7 +26,7 @@ export async function loadConfig(): Promise<Config> {
 }
 
 /**
- * Save the settings. Only the 介面設計中心 (`design`) may change the card look and pictures;
+ * Save the settings. Only the 設計中心 (`design`) may change the card look and pictures;
  * every other path (chat edits, the settings page) keeps them as they are.
  */
 export async function saveConfig(config: Config, design = false) {
