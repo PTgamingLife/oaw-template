@@ -71,7 +71,8 @@ export function validateConfig(value: unknown): Config {
   if (!Array.isArray(v.cells) || v.cells.length !== 8) throw Error('invalid_cells');
   const cells = v.cells.map((c) => {
     if (!c || !['message', 'full', 'web'].includes(c.action)) throw Error('invalid_cell');
-    const content = str(c.content, 1000, 'cell_content');
+    // A cell that opens a page of its own can hold a whole one-page site (liff/page-model.js).
+    const content = str(c.content, c.action === 'full' ? 2000 : 1000, 'cell_content');
     if (c.action === 'web' && content && !/^https:\/\/[^\s]+$/.test(content))
       throw Error('invalid_cell_url');
     if (c.format !== undefined && !['text', 'card'].includes(c.format))

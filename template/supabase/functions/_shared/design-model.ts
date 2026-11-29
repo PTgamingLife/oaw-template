@@ -17,9 +17,53 @@ export function keepPictures(ai: any, draft: Config) {
     card: { ...draft.card, ...look },
     cells: (Array.isArray(ai?.cells) ? ai.cells : []).map((c: any, i: number) => ({
       ...c,
+      content: typeof c?.content === 'string' ? keepPagePics(c.content, draft.cells[i]?.content ?? '') : c?.content,
       img: draft.cells[i]?.img ?? '',
     })),
   };
+}
+
+// Picture slots of a page cell (the same line format as liff/page-model.js).
+const PIC = /^!\[([^\]\n]*)\]\(([^)\s]*)\)\s*$/;
+const FILE = /^[a-f0-9]{16}\.jpg$/;
+const isPage = (content: string) => /^#\s+\S/.test(content.trimStart());
+
+/** File names of the pictures a page cell shows. */
+export function pagePics(content: string) {
+  if (!isPage(content)) return [];
+  return content
+    .split('\n')
+    .map((l) => PIC.exec(l.trim())?.[2] ?? '')
+    .filter((n) => FILE.test(n));
+}
+
+/**
+ * The AI's page text with the draft's pictures: a slot keeps the picture of the draft slot
+ * with the same label, else of the slot at the same position; a name the AI wrote is dropped.
+ */
+export function keepPagePics(ai: string, draft: string) {
+  if (!isPage(ai)) return ai;
+  const old = isPage(draft)
+    ? draft
+        .split('\n')
+        .map((l) => PIC.exec(l.trim()))
+        .filter(Boolean)
+        .map((m) => ({ alt: m![1], name: FILE.test(m![2]) ? m![2] : '', used: false }))
+    : [];
+  let i = -1;
+  return ai
+    .split('\n')
+    .map((raw) => {
+      const m = PIC.exec(raw.trim());
+      if (!m) return raw;
+      i++;
+      const same = old.find((o) => !o.used && o.name && o.alt === m[1]);
+      const at = old[i] && !old[i].used && !old.some((o) => o.alt === m[1]) ? old[i] : undefined;
+      const from = same ?? at;
+      if (from) from.used = true;
+      return `![${m[1]}](${from?.name ?? ''})`;
+    })
+    .join('\n');
 }
 
 /** JPEG bytes from base64. Throws photo_invalid. */
