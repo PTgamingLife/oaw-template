@@ -67,7 +67,7 @@ export async function outwardView(h, show, call, me) {
         'section',
         { class: 'card' },
         h('h3', {}, '🧩 格子功能'),
-        h('p', { class: 'muted' }, '選單的每一格可以改成打開一個功能。格子的名稱和圖片仍然在介面設計中心修改。'),
+        h('p', { class: 'muted' }, '選單的每一格可以改成打開一個功能。格子的名稱和圖片仍然在設計中心修改。'),
         picks.map((p) => p.row),
         keep,
       );
@@ -111,18 +111,18 @@ export async function outwardView(h, show, call, me) {
             'section',
             { class: 'card paused' },
             h('h3', {}, 'AI 功能暫時停用'),
-            h('p', {}, '目前不是領航者版，介面設計中心的 AI 對話和顧客的 AI 回覆都先停用。選單、卡片和歡迎訊息照常運作；回到領航者版後就會恢復。'),
+            h('p', {}, '目前不是領航者版，設計中心的 AI 對話和顧客的 AI 回覆都先停用。選單、卡片和歡迎訊息照常運作；回到領航者版後就會恢復。'),
           )
         : null,
       positioningCard(h, aiPaused),
       h(
         'section',
         { class: 'card' },
-        h('h3', {}, '🎨 介面設計中心'),
+        h('h3', {}, '🎨 設計中心'),
         h('p', { class: 'muted' }, '用說的修改選單、配色、卡片和歡迎訊息，確認後才會套用。'),
         aiPaused
           ? h('button', { class: 'btn', type: 'button', disabled: '' }, '暫時停用')
-          : h('a', { class: 'btn primary', href: '?view=design' }, '打開介面設計中心'),
+          : h('a', { class: 'btn primary', href: '?view=design' }, '打開設計中心'),
       ),
       h(
         'section',

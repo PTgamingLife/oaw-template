@@ -227,8 +227,8 @@ async function handle(event: any, line: ReturnType<typeof lineClient>) {
       data?.plan === 'navigator'
         ? noticeCard(
             '🧭 領航者版已解鎖',
-            '現在可以用介面設計中心修改介面、設計卡片，並把設計好的光球發給連結的秘書帳號。',
-            liff ? { label: '打開介面設計中心', uri: `${liff}?view=design` } : undefined,
+            '現在可以用設計中心修改介面、設計卡片，並把設計好的光球發給連結的秘書帳號。',
+            liff ? { label: '打開設計中心', uri: `${liff}?view=design` } : undefined,
           )
         : noticeCard(
             '解鎖碼無效',

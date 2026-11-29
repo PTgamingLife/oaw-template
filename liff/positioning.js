@@ -1,4 +1,4 @@
-// 定位 6 題 on the outward account's manage page. Answering sends the owner to the 介面設計中心,
+// 定位 6 題 on the outward account's manage page. Answering sends the owner to the 設計中心,
 // where the AI's draft appears; nothing is applied until they publish there.
 import { ANSWER_MAX, QUESTIONS, cleanAnswers, positioningRequest } from './positioning-model.js';
 
@@ -50,7 +50,7 @@ export function positioningCard(h, paused) {
     'div',
     { class: 'pos-form' },
     fields.map((f) => f.el),
-    h('p', { class: 'muted' }, '可以只回答一部分。送出後會打開介面設計中心，AI 起草選單、歡迎訊息和預設回覆（會用一次 AI 額度）；你確認並發布後才會生效。'),
+    h('p', { class: 'muted' }, '可以只回答一部分。送出後會打開設計中心，AI 起草選單、歡迎訊息和預設回覆（會用一次 AI 額度）；你確認並發布後才會生效。'),
     go,
     note,
   );

@@ -190,7 +190,7 @@ export async function orbsView(h, show, call) {
     const menuBtn = h('button', { class: 'btn3d ghost small', type: 'button' }, '更新 LINE 選單介面');
     menuBtn.addEventListener('click', () => publishMenu(false));
     const more = h('a', { class: 'btn3d ghost small', href: '?view=secretary' }, '更多設定');
-    const design = state.plan === 'navigator' ? h('a', { class: 'btn3d ghost small', href: '?view=design' }, '🎨 介面設計中心') : null;
+    const design = state.plan === 'navigator' ? h('a', { class: 'btn3d ghost small', href: '?view=design' }, '🎨 設計中心') : null;
     stage.replaceChildren(
       h(
         'section',

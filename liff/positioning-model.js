@@ -1,5 +1,5 @@
 // 定位 6 題 (領航者版 事業官方帳號): the owner's short answers become one request to the
-// 介面設計中心's AI, which drafts the menu, the welcome message and the fallback reply. Pure;
+// 設計中心's AI, which drafts the menu, the welcome message and the fallback reply. Pure;
 // tested with Node.
 export const QUESTIONS = [
   { key: 'audience', label: '服務對象', ask: '誰會加入這個官方帳號？', hint: '例如：住附近、喜歡甜點的上班族' },
