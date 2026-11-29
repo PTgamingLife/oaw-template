@@ -109,6 +109,8 @@ async function askOrb(orb: Orb, answers: Record<string, unknown>, request: strin
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       requestId,
+      // This app waits long enough (below) for the model that thinks first.
+      patient: true,
       // No conversation chosen yet: treat it as a group so group-only pieces can be proposed.
       target: !hasGroup(orb) && orb.targets.length ? 'me' : orb.targets.includes('me') ? 'both' : 'group',
       // 顯示介面: the AI picks one layout from this face's list (never anything else).
@@ -195,7 +197,8 @@ export async function orbAction(action: string, body: any, requestId: string) {
   const asked = typeof body.request === 'string' && body.request.trim();
   // Nothing to work out: every piece already has its settings (a template, or an orb that
   // was confirmed before) and the owner asked for nothing. No AI call, no quota.
-  const settled = orb.pieces.every((p) => p.params) && !asked && !Object.keys(answers).length;
+  // A changed 顯示介面 still goes to the AI, which picks the layout that fits the pieces.
+  const settled = orb.pieces.every((p) => p.params) && !asked && !Object.keys(answers).length && orbs[at].face === orb.face;
   if (!issues.length && !settled) {
     const data = await askOrb(orb, answers, typeof body.request === 'string' ? body.request : '', requestId);
     plan = cleanPlan(data, orb);

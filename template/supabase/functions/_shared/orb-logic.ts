@@ -22,6 +22,21 @@ export function orbFor(orbs: Orb[], target: string): (Orb & { parts: Orb[] }) | 
   }));
   return parts.length ? { ...parts[0], pieces: parts.flatMap((o) => o.pieces), parts } : null;
 }
+/**
+ * Two lit orbs may hold the same 定時提醒 for one conversation (for example the first orb and
+ * a template placed on another). True when an earlier one (lower slot, then lower piece id)
+ * already sends exactly this at this time to `target`, so this one stays quiet there.
+ */
+export function pushTwin(orbs: Orb[], orb: Orb, piece: Piece, target: string) {
+  const sig = (p: Piece) => p.type === 'push' && p.params && ['time', 'day', 'show', 'say'].map((k) => p.params![k] ?? '').join('|');
+  const mine = sig(piece);
+  return (
+    Boolean(mine) &&
+    orbsFor(orbs, target).some((o) =>
+      o.pieces.some((p) => sig(p) === mine && (o.slot < orb.slot || (o.slot === orb.slot && p.id < piece.id))),
+    )
+  );
+}
 /** True when some orb (lit or not) is set to this conversation. */
 export const orbClaims = (orbs: Orb[], target: string) => orbs.some((o) => o.targets.includes(target));
 export const pieceOf = (orb: Orb | null, type: Piece['type']) =>

@@ -327,3 +327,18 @@ test('a new reminder is not asked for a 紀錄 before the AI has read what it se
   const fresh = cleanOrb({ target: 'me', pieces: [{ id: 1, type: 'push', text: '每天九點提醒我喝水' }] }, 2, []);
   assert.deepEqual(localIssues(fresh, [fresh]), []);
 });
+
+test('the same reminder on two orbs reaches a conversation once', async () => {
+  const { pushTwin } = await import('../template/supabase/functions/_shared/orb-logic.ts');
+  const { templateOrb } = await import('../template/supabase/functions/_shared/orb-templates.ts');
+  const first = defaultOrbs()[0]; // 07:00 today's events to the owner's chat
+  const second = { ...templateOrb('schedule', defaultOrbs()[1])!, on: true, targets: ['me', 'C1'], target: 'me' };
+  const orbs = [first, second];
+  const morning = second.pieces.find((p) => p.params?.time === '07:00')!;
+  const evening = second.pieces.find((p) => p.params?.time === '21:00')!; // tomorrow's events: the first orb sends something else at 21:00
+  assert.equal(pushTwin(orbs, second, morning, 'me'), true);
+  assert.equal(pushTwin(orbs, second, morning, 'C1'), false); // the first orb does not serve that group
+  assert.equal(pushTwin(orbs, second, evening, 'me'), false);
+  assert.equal(pushTwin(orbs, first, first.pieces[4], 'me'), false); // the earlier one always sends
+  assert.equal(pushTwin([{ ...first, on: false }, second], second, morning, 'me'), false); // a dark orb sends nothing
+});

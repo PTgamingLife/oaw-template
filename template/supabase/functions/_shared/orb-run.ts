@@ -2,7 +2,7 @@
 // of 回答, what gets recorded, and the timed jobs (定時推播 / 提醒 / 統計截止). Pieces are fixed
 // building blocks with validated params — nothing the owner or a member types is executed.
 import { answerAll, callWord, eventLine, upcomingEvents } from './groups.ts';
-import { orbFor, parseJob, pieceOf, tallyText, tallyTotals, windowStart } from './orb-logic.ts';
+import { orbFor, parseJob, pieceOf, pushTwin, tallyText, tallyTotals, windowStart } from './orb-logic.ts';
 import { FACE_NAME, type Orb, type Piece } from './orb-model.ts';
 import { personaFor } from './persona.ts';
 import { studyJob } from './study.ts';
@@ -211,7 +211,8 @@ export async function runJob(name: string, orbs: Orb[], owner: string, line: Lin
   if (!orb || !piece || !owner) return 'gone';
   // An orb may serve several conversations: the piece runs once in each, and one failing
   // conversation does not stop the others. 統計 only exists in groups.
-  const targets = orb.targets.filter((t) => job.kind !== 'stats' || t !== 'me');
+  // The same reminder held by an earlier orb for a conversation is sent there only once.
+  const targets = orb.targets.filter((t) => (job.kind !== 'stats' || t !== 'me') && !pushTwin(orbs, orb, piece, t));
   const results: string[] = [];
   for (const [i, t] of targets.entries())
     results.push(await jobIn(job.kind, orb, piece, t === 'me' ? owner : t, i ? `-${i}` : '', owner, line).catch(() => 'failed'));
