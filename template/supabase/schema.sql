@@ -280,6 +280,25 @@ grant select, insert, update, delete on public.__px___study to service_role;
 alter table public.__px___owner add column if not exists daily jsonb;
 -- 領航者版 事業官方帳號: the owner's settings for customers ({ ai, cap }); null on any other account.
 alter table public.__px___owner add column if not exists outward jsonb;
+-- 事業官方帳號 預約表單: requests from customers; the owner answers them personally.
+create table if not exists public.__px___bookings (
+  id uuid primary key default gen_random_uuid(),
+  line_user_id text not null,
+  name text not null,
+  phone text not null default '',
+  day date not null,
+  time text not null,
+  people int not null check (people between 1 and 99),
+  note text not null default '',
+  done boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists __px___bookings_day_idx on public.__px___bookings (done, day);
+alter table public.__px___bookings enable row level security;
+revoke all on public.__px___bookings from public, anon, authenticated;
+grant select, insert, update, delete on public.__px___bookings to service_role;
+-- 事業官方帳號 今日卜卦: each customer's own hexagrams (the owner's stay in the owner row).
+alter table public.__px___members add column if not exists divine jsonb;
 
 -- 卜卦拼圖: the owner's hexagram of each day (lines 6-9 and the coins), last 30 days.
 alter table public.__px___owner add column if not exists divine jsonb;

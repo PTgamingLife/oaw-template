@@ -18,15 +18,13 @@ import { cronJobs } from '../template/supabase/functions/_shared/orb-logic.ts';
 import { pairNotice } from '../template/supabase/functions/_shared/pair-model.ts';
 
 test('outward settings: AI on and 5 replies a day by default; the limit stays within 1–20', () => {
-  assert.deepEqual(cleanOutward(null), { ai: true, cap: 5, notifyHuman: true, notifyCap: true, digest: true, broadcastDaily: 3 });
-  assert.deepEqual(cleanOutward({ ai: false, cap: 12, notifyHuman: false, notifyCap: false, digest: false, broadcastDaily: 7 }), {
-    ai: false,
-    cap: 12,
-    notifyHuman: false,
-    notifyCap: false,
-    digest: false,
-    broadcastDaily: 7,
-  });
+  const { features, booking, ...basic } = cleanOutward(null);
+  assert.deepEqual(basic, { ai: true, cap: 5, notifyHuman: true, notifyCap: true, digest: true, broadcastDaily: 3, notifyBooking: true });
+  assert.deepEqual(features, ['', '', '', '', '', '', '', '']);
+  assert.deepEqual(booking, { title: '線上預約', note: '', phoneRequired: false });
+  const set = cleanOutward({ ai: false, cap: 12, notifyHuman: false, notifyCap: false, digest: false, broadcastDaily: 7, notifyBooking: false, features: ['booking', 'x', 'divine'] });
+  assert.deepEqual([set.ai, set.cap, set.notifyHuman, set.notifyCap, set.digest, set.broadcastDaily, set.notifyBooking], [false, 12, false, false, false, 7, false]);
+  assert.deepEqual(set.features.slice(0, 3), ['booking', '', 'divine']);
   for (const broadcastDaily of [0, 11, 2.5, 'x']) assert.equal(cleanOutward({ broadcastDaily }).broadcastDaily, 3);
   // Settings saved before the notice switches existed keep both notices on.
   assert.equal(cleanOutward({ ai: true, cap: 5 }).notifyCap, true);
@@ -73,6 +71,8 @@ test('the nightly summary counts what happened and names who asked for a person'
   t = bump(bump(bump(t, 'human', '小美'), 'human', '小美'), 'human', '阿明');
   t = bump(t, 'capped');
   assert.equal(hasActivity(t), true);
+  assert.match(digestText(bump(bump(t, 'bookings'), 'bookings'), '11/29'), /\n新預約 2 筆$/);
+  assert.equal(hasActivity(bump(cleanTally(null), 'bookings')), true);
   assert.equal(
     digestText(t, '11/29'),
     '【今日顧客摘要】11/29\n新好友 1 位｜顧客訊息 14 則｜AI 回覆 9 則\n想找真人 3 位：小美、阿明 等\nAI 回覆達上限 1 位',
@@ -80,7 +80,7 @@ test('the nightly summary counts what happened and names who asked for a person'
   // A quiet line is left out; saved junk becomes zero.
   assert.equal(digestText(bump(cleanTally(null), 'messages'), '12/1').split('\n').length, 2);
   assert.deepEqual(cleanTally({ friends: -3, messages: 'x', people: [1, '', '小美'] }), {
-    friends: 0, messages: 0, ai: 0, human: 0, capped: 0, people: ['小美'],
+    friends: 0, messages: 0, ai: 0, human: 0, capped: 0, bookings: 0, people: ['小美'],
   });
   // At most five names are kept.
   let many = cleanTally(null);

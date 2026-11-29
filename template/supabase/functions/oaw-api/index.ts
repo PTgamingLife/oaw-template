@@ -35,6 +35,7 @@ import { acceptLink, aprLink, createLink, listLinks, pullInbox } from '../_share
 import { afterStatus, STATUS_BODY } from '../_shared/pair.ts';
 import { isOutward, outwardAction, outwardFeed } from '../_shared/outward.ts';
 import { announceIn, broadcastAction } from '../_shared/broadcast.ts';
+import { bookingAction, bookingSend, publicFeatures, saveFeatures } from '../_shared/booking.ts';
 import {
   APRICO_PAGES,
   DEFAULT_SUBSCRIBE_URL,
@@ -195,7 +196,9 @@ Deno.serve(async (req) => {
       }
       // 領航者版 事業官方帳號: the owner's page is the manage page, not the orbs.
       const outward = isOwner && (await isOutward());
-      return respond({ config: publicConfig(config), member: card, isOwner, ...(outward ? { outward } : {}) });
+      // 格子功能 (事業官方帳號): which cells open the booking form or 今日卜卦.
+      const extra = await publicFeatures();
+      return respond({ config: publicConfig(config), member: card, isOwner, ...(outward ? { outward } : {}), ...(extra ?? {}) });
     }
     // Owner PIN and pending proposal (applied here after the PIN when one is set).
     if (typeof body.action === 'string' && body.action.startsWith('pin_')) {
@@ -293,8 +296,16 @@ Deno.serve(async (req) => {
       return respond(await studyEdit(body));
     }
     if (body.action === 'divine_get' || body.action === 'divine_cast') {
+      if (isOwner) return respond(await divineAction(body.action));
+      // A customer may cast only on a 事業官方帳號 whose menu offers 今日卜卦.
+      if (!(await publicFeatures())?.features.includes('divine')) return respond({ error: 'owner_only' }, 403);
+      return respond(await divineAction(body.action, user.sub));
+    }
+    if (body.action === 'booking_send') return respond(await bookingSend(user.sub, body));
+    if (['booking_list', 'booking_done', 'outward_features'].includes(body.action)) {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);
-      return respond(await divineAction(body.action));
+      await guardOwner(user.sub, body.action !== 'booking_list');
+      return respond(body.action === 'outward_features' ? await saveFeatures(body) : await bookingAction(body.action, body));
     }
     if (body.action === 'fit_result') {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);

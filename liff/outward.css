@@ -21,3 +21,7 @@ body.outward .bc-preview { border-radius: 16px; overflow: hidden; border: 1px so
 body.outward .bc-head { background: #e4e8ff; padding: 12px 14px; font-weight: 700; color: #2b2a4a; }
 body.outward .bc-body { padding: 12px 14px; font-size: 14px; line-height: 1.7; white-space: pre-line; color: #2b2a4a; background: #fff; }
 body.outward .bc-btn { margin: 0 14px 14px; padding: 10px; border-radius: 10px; background: #5866d6; color: #fff; text-align: center; font-size: 14px; }
+body.outward select { width: 100%; min-height: 44px; padding: 8px 12px; border: 2px solid #c9cef2; border-radius: 14px; font: inherit; background: #fff; color: #2b2a4a; }
+body.outward .pos-q input.bad, body.outward input.bad { border-color: #e0667f; }
+body.outward .bk-note { white-space: pre-line; }
+body.outward .feed-item .btn { margin-top: 8px; }

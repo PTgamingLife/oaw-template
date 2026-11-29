@@ -1,5 +1,6 @@
 // ?view=outward — 領航者版 事業官方帳號: the owner's manage page. No orbs here: this account
 // serves customers. The owner designs it, publishes the menu, and decides how the AI answers.
+import { bookingCards } from './booking.js';
 import { positioningCard } from './positioning.js';
 import { securityMessage } from './security.js';
 
@@ -12,7 +13,13 @@ const errorText = (code) =>
     save_failed: '沒有存成功，請再試一次。',
   })[code] ?? securityMessage(code);
 
-export async function outwardView(h, show, call) {
+const FEATURES = [
+  ['', '一般（照介面設計的內容）'],
+  ['booking', '預約表單'],
+  ['divine', '今日卜卦'],
+];
+
+export async function outwardView(h, show, call, me) {
   document.body.classList.add('brand', 'outward');
   if (!document.getElementById('outward-css'))
     document.head.append(h('link', { id: 'outward-css', rel: 'stylesheet', href: './outward.css' }));
@@ -32,6 +39,34 @@ export async function outwardView(h, show, call) {
       } catch (e) {
         note.textContent = errorText(e.message);
       }
+    };
+    // 格子功能: what each menu cell opens. The cell's name and picture stay as designed.
+    const featureCard = () => {
+      const cells = me.config.cells.slice(0, me.config.grid);
+      const picks = cells.map((c, i) => {
+        const sel = h('select', { 'aria-label': `第 ${i + 1} 格` }, FEATURES.map(([v, label]) => h('option', { value: v, ...(settings.features[i] === v ? { selected: '' } : {}) }, label)));
+        return { sel, row: h('label', { class: 'pos-q' }, h('span', {}, `第 ${i + 1} 格「${c.label || '未命名'}」`), sel) };
+      });
+      const keep = h('button', { class: 'btn', type: 'button' }, '儲存格子功能');
+      keep.addEventListener('click', async () => {
+        note.textContent = '儲存中…';
+        try {
+          const r = await call('outward_features', { features: picks.map((p) => p.sel.value) });
+          data = await call('outward_get');
+          render();
+          note.textContent = r.republish ? '✓ 已儲存。這些格子改成打開頁面了，請按「發布圖文選單」讓顧客的選單更新。' : '✓ 已儲存';
+        } catch (e) {
+          note.textContent = errorText(e.message);
+        }
+      });
+      return h(
+        'section',
+        { class: 'card' },
+        h('h3', {}, '🧩 格子功能'),
+        h('p', { class: 'muted' }, '選單的每一格可以改成打開一個功能。格子的名稱和圖片仍然在介面設計中心修改。'),
+        picks.map((p) => p.row),
+        keep,
+      );
     };
     const step = (delta, label) =>
       h(
@@ -92,6 +127,8 @@ export async function outwardView(h, show, call) {
         h('p', { class: 'muted' }, '把設計好的選單發布給所有顧客。'),
         h('a', { class: 'btn', href: '?view=admin' }, '發布圖文選單'),
       ),
+      featureCard(),
+      ...(settings.features.includes('booking') ? bookingCards(h, call, settings, save, (t) => (note.textContent = t)) : []),
       h(
         'section',
         { class: 'card' },
@@ -114,6 +151,7 @@ export async function outwardView(h, show, call) {
         h('p', { class: 'muted' }, '發生下面的事情時，立刻傳一則通知到你的 AI 秘書帳號。每則通知會用掉秘書帳號一則 LINE 推播；同一位顧客同一種通知一天最多一則。'),
         notify('notifyHuman', '顧客想找真人'),
         notify('notifyCap', '顧客當天的 AI 回覆達到上限'),
+        notify('notifyBooking', '有新預約'),
         notify('digest', '每晚 9 點的顧客摘要（當天有顧客互動才會發）'),
         linked ? null : h('p', { class: 'muted' }, '和 AI 秘書連結後才能通知。'),
       ),
