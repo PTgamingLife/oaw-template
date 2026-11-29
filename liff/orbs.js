@@ -3,7 +3,7 @@
 // pieces to the AI, which asks back about anything missing; only a complete orb can be lit.
 import { securityMessage } from './security.js';
 import { fourthOrb } from './outward-orb.js';
-import { addGroupHelp, adjustSheet, faceLabel, hold, planSheet, tray as trayView, TYPES } from './orb-extra.js';
+import { addGroupHelp, adjustSheet, doesList, doingCard, faceLabel, realLine, hold, planSheet, tray as trayView, TYPES } from './orb-extra.js';
 
 const MOODS = ['m-hop', 'm-tilt', 'm-spin', 'm-pop', 'm-proud', 'm-shy', 'm-sleep', 'm-step'];
 // Moods that already have a generated expression clip (the rest are added as they are made).
@@ -198,6 +198,7 @@ export async function orbsView(h, show, call) {
         h('h1', {}, '我的 AI 秘書'),
         h('p', { class: 'sub' }, '點光球設定功能，長按可以用說的調整，或開啟、關閉。'),
         h('div', { class: 'sky' }, orbBox, h('div', { class: 'mascot' }, img, clip)),
+        doingCard(h, state.orbs, (o) => targets().find((t) => t.id === o.target)?.name.replace(/^群組：|（.*$/g, ''), state.real),
         h(
           'div',
           { class: 'menu' },
@@ -304,6 +305,7 @@ export async function orbsView(h, show, call) {
         h('div', { class: 'bar' }, back, h('h1', {}, cur.name), confirm),
         h('label', { class: 'target' }, '對話對象', sel),
         h('div', { id: 'plane' }, svg),
+        h('details', { class: 'does', open: '' }, h('summary', {}, '這顆光球目前會做的事'), h('div', { id: 'does' })),
         tray,
       ),
     );
@@ -339,6 +341,7 @@ export async function orbsView(h, show, call) {
       done.addEventListener('click', () => ((linkFrom = null), plane()));
       box.append(h('div', { class: 'banner' }, h('span', {}, `點另一片拼圖，和「${TYPES[linkFrom.type][0]}」連結；再點一次取消連結。`), done));
     }
+    stage.querySelector('#does')?.replaceChildren(doesList(h, cur, state.real?.[cur.slot]));
     lines();
   }
   function lines() {
@@ -421,7 +424,7 @@ export async function orbsView(h, show, call) {
         plane();
       }],
       ['取消', null, 'ghost'],
-    ], [ta]);
+    ], [ta, realLine(h, p, state.real?.[cur.slot])]);
   }
 
   /* ---------- 確認: local checks and the AI, then 啟動 ---------- */
