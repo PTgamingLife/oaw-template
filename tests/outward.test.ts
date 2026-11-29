@@ -18,9 +18,10 @@ import { cronJobs } from '../template/supabase/functions/_shared/orb-logic.ts';
 import { pairNotice } from '../template/supabase/functions/_shared/pair-model.ts';
 
 test('outward settings: AI on and 5 replies a day by default; the limit stays within 1–20', () => {
-  const { features, booking, games, ...basic } = cleanOutward(null);
+  const { features, booking, games, scratch, ...basic } = cleanOutward(null);
+  assert.equal(scratch.on, false);
   assert.equal(games.length, 3);
-  assert.deepEqual(basic, { ai: true, cap: 5, notifyHuman: true, notifyCap: true, digest: true, broadcastDaily: 3, notifyBooking: true });
+  assert.deepEqual(basic, { ai: true, cap: 5, notifyHuman: true, notifyCap: true, digest: true, broadcastDaily: 3, notifyBooking: true, notifyScratch: false });
   assert.deepEqual(features, ['', '', '', '', '', '', '', '']);
   assert.deepEqual(booking, { title: '線上預約', note: '', phoneRequired: false });
   const set = cleanOutward({ ai: false, cap: 12, notifyHuman: false, notifyCap: false, digest: false, broadcastDaily: 7, notifyBooking: false, features: ['booking', 'x', 'divine'] });
@@ -81,7 +82,7 @@ test('the nightly summary counts what happened and names who asked for a person'
   // A quiet line is left out; saved junk becomes zero.
   assert.equal(digestText(bump(cleanTally(null), 'messages'), '12/1').split('\n').length, 2);
   assert.deepEqual(cleanTally({ friends: -3, messages: 'x', people: [1, '', '小美'] }), {
-    friends: 0, messages: 0, ai: 0, human: 0, capped: 0, bookings: 0, people: ['小美'],
+    friends: 0, messages: 0, ai: 0, human: 0, capped: 0, bookings: 0, scratch: 0, wins: 0, people: ['小美'],
   });
   // At most five names are kept.
   let many = cleanTally(null);

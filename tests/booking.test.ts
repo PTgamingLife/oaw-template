@@ -53,7 +53,7 @@ test('the notice to the secretary says a booking came in, with a link and no cus
 });
 
 test('cell features: eight slots, unknown values mean the designed content', () => {
-  assert.deepEqual(cleanFeatures(['booking', 'divine', 'games', 'scratch', 3]), ['booking', 'divine', 'games', '', '', '', '', '']);
+  assert.deepEqual(cleanFeatures(['booking', 'divine', 'games', 'scratch', 'lottery', 3]), ['booking', 'divine', 'games', 'scratch', '', '', '', '']);
   assert.deepEqual(cleanFeatures('booking'), ['', '', '', '', '', '', '', '']);
 });
 

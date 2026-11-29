@@ -299,6 +299,22 @@ revoke all on public.__px___bookings from public, anon, authenticated;
 grant select, insert, update, delete on public.__px___bookings to service_role;
 -- 事業官方帳號 今日卜卦: each customer's own hexagrams (the owner's stay in the owner row).
 alter table public.__px___members add column if not exists divine jsonb;
+-- 事業官方帳號 刮刮樂: one row per card. (customer, round, slot) is unique, so a card is drawn once.
+create table if not exists public.__px___scratch (
+  id uuid primary key default gen_random_uuid(),
+  line_user_id text not null,
+  round int not null,
+  slot text not null,
+  prize text not null default '',
+  code text not null default '',
+  redeemed boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique (line_user_id, round, slot)
+);
+create index if not exists __px___scratch_round_idx on public.__px___scratch (round, created_at desc);
+alter table public.__px___scratch enable row level security;
+revoke all on public.__px___scratch from public, anon, authenticated;
+grant select, insert, update, delete on public.__px___scratch to service_role;
 
 -- 卜卦拼圖: the owner's hexagram of each day (lines 6-9 and the coins), last 30 days.
 alter table public.__px___owner add column if not exists divine jsonb;

@@ -36,6 +36,7 @@ import { afterStatus, STATUS_BODY } from '../_shared/pair.ts';
 import { isOutward, outwardAction, outwardFeed } from '../_shared/outward.ts';
 import { announceIn, broadcastAction } from '../_shared/broadcast.ts';
 import { bookingAction, bookingSend, publicFeatures, saveFeatures } from '../_shared/booking.ts';
+import { scratchAction, scratchPlay } from '../_shared/scratch.ts';
 import {
   APRICO_PAGES,
   DEFAULT_SUBSCRIBE_URL,
@@ -302,6 +303,12 @@ Deno.serve(async (req) => {
       return respond(await divineAction(body.action, user.sub));
     }
     if (body.action === 'booking_send') return respond(await bookingSend(user.sub, body));
+    if (body.action === 'scratch_get' || body.action === 'scratch_draw') return respond(await scratchPlay(body.action, user.sub));
+    if (['scratch_list', 'scratch_redeem', 'scratch_reset'].includes(body.action)) {
+      if (!isOwner) return respond({ error: 'owner_only' }, 403);
+      await guardOwner(user.sub, body.action === 'scratch_reset');
+      return respond(await scratchAction(body.action, body));
+    }
     if (['booking_list', 'booking_done', 'outward_features'].includes(body.action)) {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);
       await guardOwner(user.sub, body.action !== 'booking_list');
