@@ -1,8 +1,8 @@
 // 預約表單 and 格子功能 at runtime (事業官方帳號). The owner chooses on the manage page which
 // menu cell opens the booking form or 今日卜卦; a customer's booking is stored here, counted
 // for tonight's summary, and the owner's secretary account is told that one came in.
-import { BOOKING_ISSUE, bookingNotice, BOOKINGS_PER_DAY, cleanBooking, cleanFeatures } from './booking-model.ts';
-import { validateConfig } from './logic.ts';
+import { BOOKING_ISSUE, bookingNotice, BOOKINGS_PER_DAY, cleanBooking, cleanFeatures, FEATURE_NAME } from './booking-model.ts';
+import { publicConfig, validateConfig } from './logic.ts';
 import { cleanOutward } from './outward-model.ts';
 import { isOutward, notifySecretary, track } from './outward.ts';
 import { countToday, db, env, loadConfig, outwardRow, saveConfig, T } from './store.ts';
@@ -17,18 +17,23 @@ export async function publicFeatures() {
   return s.features.some(Boolean) ? { features: s.features, booking: s.booking, games: s.games } : null;
 }
 
-/** Owner: outward_features { features }. A cell with a feature must open a page, so its action becomes 全頁. */
+/**
+ * Owner: outward_features { features }. A cell with a feature must open a page, so its action
+ * becomes 全頁; a cell that has no name yet takes the feature's name.
+ */
 export async function saveFeatures(body: any) {
   if (!(await isOutward())) throw Error('not_outward');
   const features = cleanFeatures(body?.features);
   const config = await loadConfig();
-  const cells = config.cells.map((c, i) => (features[i] && i < config.grid ? { ...c, action: 'full' as const } : c));
-  const changed = cells.some((c, i) => c.action !== config.cells[i].action);
-  if (changed) await saveConfig(validateConfig({ ...config, cells }));
+  const cells = config.cells.map((c, i) =>
+    features[i] && i < config.grid ? { ...c, action: 'full' as const, label: c.label || FEATURE_NAME[features[i]] } : c,
+  );
+  const changed = cells.some((c, i) => c.action !== config.cells[i].action || c.label !== config.cells[i].label);
+  const saved = changed ? await saveConfig(validateConfig({ ...config, cells })) : config;
   const { error } = await db.from(T('owner')).update({ outward: { ...cleanOutward(await outwardRow()), features } }).eq('id', 1);
   if (error) throw Error('save_failed');
   // The rich menu is a picture with tap areas: it has to be published again to open pages.
-  return { features, republish: changed };
+  return { features, republish: changed, config: publicConfig(saved) };
 }
 
 /** Customer: booking_send. */
