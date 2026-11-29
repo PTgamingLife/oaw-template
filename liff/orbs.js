@@ -39,16 +39,15 @@ export async function orbsView(h, show, call) {
     linkFrom = null,
     pop = null,
     dirty = false,
+    base = '',
     moodTimer = 0;
   const targets = () => [{ id: 'me', name: '個人對話（我和秘書）' }, ...state.groups.map((g) => ({ id: g.id, name: `群組：${g.name}` }))];
   // Every conversation an orb serves, as short names.
   const where = (o) => (o.targets ?? [o.target]).map((id) => targets().find((t) => t.id === id)?.name.replace(/^群組：|（.*$/g, '')).filter(Boolean).join('、');
-  // Leaving the page (closing LINE's window, switching apps) keeps what was changed as a draft.
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'hidden' || !cur || !dirty) return;
-    dirty = false;
-    call('orb_save', { slot: cur.slot, orb: cur }).then((r) => (state = { ...state, ...r }), () => (dirty = true));
-  });
+  // Leaving the page (closing LINE's window, switching apps) keeps what was changed as a draft
+  // on this phone; opening that orb again brings it back, and 確認 or ← saves it for real.
+  const draft = (slot, v) => { try { return v === undefined ? JSON.parse(localStorage.getItem('oaw-orb-draft:' + slot)) : v ? localStorage.setItem('oaw-orb-draft:' + slot, JSON.stringify(v)) : localStorage.removeItem('oaw-orb-draft:' + slot); } catch { return null; } };
+  for (const ev of ['visibilitychange', 'pagehide']) addEventListener(ev, () => cur && dirty && draft(cur.slot, { orb: cur, base }), true);
 
   /* ---------- shared: sheet, busy, server calls ---------- */
   function sheet(title, text, actions, extra = [], center = false) {
@@ -265,15 +264,18 @@ export async function orbsView(h, show, call) {
   /* ---------- board ---------- */
   function board(o) {
     clearInterval(moodTimer);
-    cur = structuredClone(o);
+    // A draft only comes back onto the orb it was made from (nothing changed on the server since).
+    base = JSON.stringify(o);
+    const kept = draft(o.slot)?.base === base ? draft(o.slot).orb : null;
+    cur = kept ?? structuredClone(o);
     linkFrom = null;
-    dirty = false;
+    dirty = Boolean(kept);
     cur.targets ??= cur.target ? [cur.target] : [];
     // 對話對象 can be several; after binding a group the list is read again so it shows up.
     const sel = targetPicker(ui, cur, state, targets, () => (dirty = true), () => server('orb_list', {}, '讀取群組…'));
     const back = h('button', { class: 'back', type: 'button', 'aria-label': '返回' }, '←');
     back.addEventListener('click', async () => {
-      if (dirty) await server('orb_save', { slot: cur.slot, orb: cur }, '儲存中…');
+      if (dirty && (await server('orb_save', { slot: cur.slot, orb: cur }, '儲存中…'))) draft(cur.slot, null);
       // A lit orb whose 顯示介面 changed needs its LINE menu cell redrawn.
       if (menuChanged()) await publishMenu(true);
       home();
@@ -435,6 +437,7 @@ export async function orbsView(h, show, call) {
     const r = await server('orb_check', { slot: cur.slot, orb: cur, answers }, 'AI 整理中…');
     if (!r) return plane();
     cur = structuredClone(state.orbs.find((o) => o.slot === cur.slot));
+    draft(cur.slot, null);
     dirty = false;
     plane();
     const first = r.issues[0];

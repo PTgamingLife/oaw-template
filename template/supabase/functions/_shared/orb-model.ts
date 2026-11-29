@@ -144,7 +144,9 @@ function upgradePiece(p: any) {
 /** Validate an orb coming from the page or the database. Throws `orb_invalid`. */
 export function cleanOrb(v: any, slot: number, groups: string[]): Orb {
   if (!v || typeof v !== 'object') throw Error('orb_invalid');
-  const targets = [...new Set<string>(Array.isArray(v.targets) ? v.targets : [v.target])]
+  // A page from before several were allowed only changes `target`: when the two disagree, it wins.
+  const many = Array.isArray(v.targets) && (v.target === undefined || v.target === (v.targets[0] ?? ''));
+  const targets = [...new Set<string>(many ? v.targets : [v.target])]
     .filter((t) => t === 'me' || groups.includes(t))
     .slice(0, 8);
   const seen = new Set<number>();

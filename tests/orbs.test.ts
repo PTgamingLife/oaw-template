@@ -283,3 +283,11 @@ test('a reminder card links each place to a map search', async () => {
   assert.match(card.altText, /10:00 開會＠台北 101、交報告/);
   assert.match(buildIcs([{ id: 1, day: '2026-11-30', time: '10:00', title: '開會', place: '台北 101, 89F' }], 'x', 't1'), /LOCATION:台北 101\\, 89F\r\n/);
 });
+
+test('a page from before several conversations still changes the conversation', () => {
+  // It sends back the stored `targets` untouched and only edits `target`.
+  assert.deepEqual(cleanOrb({ targets: ['me'], target: 'C1', pieces: [] }, 2, ['C1']).targets, ['C1']);
+  assert.deepEqual(cleanOrb({ targets: ['me', 'C1'], target: '', pieces: [] }, 2, ['C1']).targets, []);
+  // The current page keeps the two in step.
+  assert.deepEqual(cleanOrb({ targets: ['C1', 'me'], target: 'C1', pieces: [] }, 2, ['C1']).targets, ['C1', 'me']);
+});

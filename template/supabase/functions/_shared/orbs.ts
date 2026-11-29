@@ -122,7 +122,8 @@ async function askOrb(orb: Orb, answers: Record<string, unknown>, request: strin
           : {}),
       })),
     }),
-    signal: AbortSignal.timeout(60000),
+    // 光球設定 runs on the model that thinks first: it may take up to two minutes.
+    signal: AbortSignal.timeout(130000),
   }).catch(() => null);
   if (res?.status === 402) throw Error('points_insufficient');
   if (res?.status === 429) throw Error('rate_limited');
