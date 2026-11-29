@@ -1,6 +1,7 @@
 // ?view=outward — 領航者版 事業官方帳號: the owner's manage page. No orbs here: this account
 // serves customers. The owner designs it, publishes the menu, and decides how the AI answers.
 import { bookingCards } from './booking.js';
+import { gamesCard } from './games.js';
 import { positioningCard } from './positioning.js';
 import { securityMessage } from './security.js';
 
@@ -17,6 +18,7 @@ const FEATURES = [
   ['', '一般（照介面設計的內容）'],
   ['booking', '預約表單'],
   ['divine', '今日卜卦'],
+  ['games', '小遊戲'],
 ];
 
 export async function outwardView(h, show, call, me) {
@@ -129,6 +131,7 @@ export async function outwardView(h, show, call, me) {
       ),
       featureCard(),
       ...(settings.features.includes('booking') ? bookingCards(h, call, settings, save, (t) => (note.textContent = t)) : []),
+      settings.features.includes('games') ? gamesCard(h, settings, save) : null,
       h(
         'section',
         { class: 'card' },

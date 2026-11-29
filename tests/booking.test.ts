@@ -5,6 +5,7 @@ import {
   bookingNotice,
   cleanBooking,
   cleanFeatures,
+  cleanGames,
   cleanForm,
   splitLink,
 } from '../template/supabase/functions/_shared/booking-model.ts';
@@ -52,6 +53,12 @@ test('the notice to the secretary says a booking came in, with a link and no cus
 });
 
 test('cell features: eight slots, unknown values mean the designed content', () => {
-  assert.deepEqual(cleanFeatures(['booking', 'divine', 'games', 3]), ['booking', 'divine', '', '', '', '', '', '']);
+  assert.deepEqual(cleanFeatures(['booking', 'divine', 'games', 'scratch', 3]), ['booking', 'divine', 'games', '', '', '', '', '']);
   assert.deepEqual(cleanFeatures('booking'), ['', '', '', '', '', '', '', '']);
+});
+
+test('小遊戲: the owner picks from three hosted games; the list is never empty', () => {
+  assert.deepEqual(cleanGames(null), ['more-minesweeper', 'stair-kids-pro', 'cat-box']);
+  assert.deepEqual(cleanGames(['cat-box', 'unknown', 'more-minesweeper']), ['more-minesweeper', 'cat-box']);
+  assert.deepEqual(cleanGames([]), ['more-minesweeper', 'stair-kids-pro', 'cat-box']);
 });

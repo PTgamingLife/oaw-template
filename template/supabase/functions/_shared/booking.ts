@@ -14,7 +14,7 @@ export async function publicFeatures() {
   const row = await outwardRow();
   if (!row) return null;
   const s = cleanOutward(row);
-  return s.features.some(Boolean) ? { features: s.features, booking: s.booking } : null;
+  return s.features.some(Boolean) ? { features: s.features, booking: s.booking, games: s.games } : null;
 }
 
 /** Owner: outward_features { features }. A cell with a feature must open a page, so its action becomes 全頁. */

@@ -18,7 +18,8 @@ import { cronJobs } from '../template/supabase/functions/_shared/orb-logic.ts';
 import { pairNotice } from '../template/supabase/functions/_shared/pair-model.ts';
 
 test('outward settings: AI on and 5 replies a day by default; the limit stays within 1–20', () => {
-  const { features, booking, ...basic } = cleanOutward(null);
+  const { features, booking, games, ...basic } = cleanOutward(null);
+  assert.equal(games.length, 3);
   assert.deepEqual(basic, { ai: true, cap: 5, notifyHuman: true, notifyCap: true, digest: true, broadcastDaily: 3, notifyBooking: true });
   assert.deepEqual(features, ['', '', '', '', '', '', '', '']);
   assert.deepEqual(booking, { title: '線上預約', note: '', phoneRequired: false });
