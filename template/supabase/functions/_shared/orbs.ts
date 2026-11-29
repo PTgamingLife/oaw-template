@@ -21,6 +21,7 @@ import {
 } from './orb-model.ts';
 import { cronAt, cronJobs } from './orb-logic.ts';
 import { DEFAULT_PERSONA } from './persona.ts';
+import { templateList, templateOrb } from './orb-templates.ts';
 import { PX } from './px.ts';
 import { DIGEST_TIME } from './outward-model.ts';
 import { apricoKey, db, env, loadDaily, outwardRow, T } from './store.ts';
@@ -84,6 +85,7 @@ async function view(orbs: Orb[]) {
     // 性格: the built-in text, and the owner's shared edit ('' = never edited, follows updates).
     persona: { default: DEFAULT_PERSONA, shared: await sharedPersona() },
     buttons: menuButtons(orbs),
+    templates: templateList(),
     // What every configured piece really does, written from its settings: { slot: { pieceId: text } }.
     real: Object.fromEntries(
       orbs.map((o) => [o.slot, Object.fromEntries(o.pieces.filter((p) => p.params).map((p) => [p.id, explainPiece(p, o)]))]),
@@ -151,6 +153,13 @@ export async function orbAction(action: string, body: any, requestId: string) {
     await saveOrb(orb);
   };
 
+  if (action === 'orb_template') {
+    // A ready-made set of pieces replaces what is on the orb (the page asked first).
+    const made = templateOrb(String(body.id ?? ''), orbs[at]);
+    if (!made) throw Error('orb_invalid');
+    await put(made);
+    return { ...(await view(orbs)), timed: await syncCron(orbs) };
+  }
   if (action === 'orb_toggle') {
     const orb = orbs[at];
     if (body.on === true && !orbReady(orb, orbs)) throw Error('orb_not_ready');
@@ -182,8 +191,12 @@ export async function orbAction(action: string, body: any, requestId: string) {
   let issues: Issue[] = localIssues(orb, orbs);
   let note = '';
   let plan = cleanPlan(null, orb);
-  if (!issues.length) {
-    const answers = body.answers && typeof body.answers === 'object' ? body.answers : {};
+  const answers = body.answers && typeof body.answers === 'object' ? body.answers : {};
+  const asked = typeof body.request === 'string' && body.request.trim();
+  // Nothing to work out: every piece already has its settings (a template, or an orb that
+  // was confirmed before) and the owner asked for nothing. No AI call, no quota.
+  const settled = orb.pieces.every((p) => p.params) && !asked && !Object.keys(answers).length;
+  if (!issues.length && !settled) {
     const data = await askOrb(orb, answers, typeof body.request === 'string' ? body.request : '', requestId);
     plan = cleanPlan(data, orb);
     for (const p of orb.pieces) {
@@ -200,6 +213,8 @@ export async function orbAction(action: string, body: any, requestId: string) {
         });
     }
     orb.template = cleanTemplate(orb.face, data.template ?? orb.template);
+    // Now that every reminder's kind is known, the data-source check can speak.
+    if (!issues.length) issues = localIssues(orb, orbs);
     note = issues.length || typeof data.note !== 'string' ? '' : data.note.slice(0, 300);
   }
   // Confirming never lights the orb by itself; the owner presses 啟動 (orb_toggle) after this.

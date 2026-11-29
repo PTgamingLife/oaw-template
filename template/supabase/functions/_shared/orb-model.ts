@@ -322,7 +322,9 @@ export function localIssues(orb: Orb, others: Orb[]): Issue[] {
   if (!orb.pieces.length) out.push({ piece: null, code: 'empty', text: '平面上還沒有拼圖，請先放一片上來。' });
   for (const p of orb.pieces)
     if (!p.text) out.push({ piece: p.id, code: 'no_text', text: `「${PIECE_NAME[p.type]}」還沒有設定內容。你想讓它做什麼？` });
-  const needs = orb.pieces.some((p) => ['organize', 'push'].includes(p.type));
+  // A 定時提醒 that sends a fixed sentence reads no records, so it needs no source. Until the
+  // AI has read a new reminder's words nobody knows which kind it is; it is checked again after.
+  const needs = orb.pieces.some((p) => p.type === 'organize' || (p.type === 'push' && p.params && !p.params.say));
   if (needs && !orb.pieces.some((p) => p.type === 'record' || p.type === 'stats'))
     out.push({ piece: null, code: 'no_source', text: '整理和定時提醒都需要資料來源，但這裡沒有「紀錄」拼圖。' });
   // A piece that fits none of the chosen conversations would never run.

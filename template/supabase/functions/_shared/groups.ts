@@ -297,14 +297,21 @@ export async function ownerGroupSend(
   }
   let body = want.text;
   if (want.ai) {
-    const events = await upcomingEvents(null, 14);
-    const { data } = await db
-      .from(T('records'))
-      .select('title')
-      .eq('kind', 'todo')
-      .gte('created_at', new Date(Date.now() - 14 * 86400000).toISOString())
-      .order('created_at', { ascending: false })
-      .limit(20);
+    // The AI may only draw on what that one group itself recorded: nothing from the owner's
+    // own chat or from another group can end up in the announcement. Before the group is
+    // chosen it gets no records at all.
+    const gid = 'group' in want ? want.group.group_id : '';
+    const events = gid ? await upcomingEvents(gid, 14) : [];
+    const { data } = gid
+      ? await db
+          .from(T('records'))
+          .select('title')
+          .eq('kind', 'todo')
+          .eq('source_id', gid)
+          .gte('created_at', new Date(Date.now() - 14 * 86400000).toISOString())
+          .order('created_at', { ascending: false })
+          .limit(20)
+      : { data: [] };
     const r = await compose('write', `write-${rid}`, {
       text: want.text,
       events,

@@ -66,7 +66,7 @@ test('orbs from the page are validated: unknown groups, bad pieces and links are
 test('local checks: target, data source, pieces that fit none of the conversations', () => {
   const orbs = defaultOrbs();
   // Two orbs may serve the same conversation: that is no longer an issue.
-  const two = cleanOrb({ target: 'me', pieces: [{ id: 1, type: 'push', text: '' }] }, 2, []);
+  const two = cleanOrb({ target: 'me', pieces: [{ id: 1, type: 'organize', text: '' }] }, 2, []);
   const codes = localIssues(two, orbs).map((i) => i.code);
   assert.deepEqual(codes, ['no_text', 'no_source']);
   const stats = cleanOrb({ target: 'me', pieces: [{ id: 1, type: 'stats', text: '統計便當' }] }, 3, []);
@@ -290,4 +290,40 @@ test('a page from before several conversations still changes the conversation', 
   assert.deepEqual(cleanOrb({ targets: ['me', 'C1'], target: '', pieces: [] }, 2, ['C1']).targets, []);
   // The current page keeps the two in step.
   assert.deepEqual(cleanOrb({ targets: ['C1', 'me'], target: 'C1', pieces: [] }, 2, ['C1']).targets, ['C1', 'me']);
+});
+
+test('templates: ten ready sets, every piece already has settings and passes the local checks', async () => {
+  const { ORB_TEMPLATES, templateOrb, templateList } = await import('../template/supabase/functions/_shared/orb-templates.ts');
+  assert.equal(ORB_TEMPLATES.length, 10);
+  assert.equal(new Set(ORB_TEMPLATES.map((t: any) => t.id)).size, 10);
+  const empty = defaultOrbs()[1];
+  for (const t of ORB_TEMPLATES as any[]) {
+    const orb = templateOrb(t.id, empty)!;
+    assert.ok(orb.pieces.every((p) => p.params), t.id);
+    assert.equal(orb.on, false);
+    // What comes out is exactly what the page may send back.
+    const again = cleanOrb(JSON.parse(JSON.stringify(orb)), 2, ['C1']);
+    assert.deepEqual(again.pieces, orb.pieces, t.id);
+    assert.ok(orb.pieces.filter((p) => p.type === 'command').length <= 1);
+    // A personal template is ready at once; a group one only waits for its group.
+    const placed = t.where === 'me' ? orb : { ...orb, targets: ['C1'], target: 'C1' };
+    assert.deepEqual(localIssues(placed, [placed]), [], t.id);
+    assert.deepEqual(orb.targets, t.where === 'me' ? ['me'] : []);
+  }
+  // Conversations that fit are kept; the others are dropped.
+  const mixed = { ...empty, targets: ['me', 'C1'], target: 'me' };
+  assert.deepEqual(templateOrb('tally', mixed)!.targets, ['C1']);
+  assert.deepEqual(templateOrb('study', mixed)!.targets, ['me']);
+  assert.equal(templateOrb('nope', empty), null);
+  assert.ok(templateList().every((t: any) => t.blurb && t.pieces.length && !('parts' in t)));
+  // A reminder that sends a fixed sentence needs no 紀錄; one that sends recorded data still does.
+  const say = cleanOrb({ target: 'me', pieces: [{ id: 1, type: 'push', text: 'x', params: { time: '09:00', say: '喝水' } }] }, 2, []);
+  assert.deepEqual(localIssues(say, [say]), []);
+  const data = cleanOrb({ target: 'me', pieces: [{ id: 1, type: 'push', text: 'x', params: { time: '09:00', day: 'today' } }] }, 2, []);
+  assert.deepEqual(localIssues(data, [data]).map((i) => i.code), ['no_source']);
+});
+
+test('a new reminder is not asked for a 紀錄 before the AI has read what it sends', () => {
+  const fresh = cleanOrb({ target: 'me', pieces: [{ id: 1, type: 'push', text: '每天九點提醒我喝水' }] }, 2, []);
+  assert.deepEqual(localIssues(fresh, [fresh]), []);
 });

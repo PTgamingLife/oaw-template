@@ -284,6 +284,7 @@ export async function orbsView(h, show, call) {
     confirm.addEventListener('click', () => check({}));
     const tray = trayView(ui, cur, state, {
       change: () => (dirty = true),
+      placed: (t) => (draft(cur.slot, null), board(state.orbs.find((x) => x.slot === cur.slot)), notice(`「${t.name}」放好了`, (cur.targets.length ? '' : '請先在上面選「對話對象」。') + '看過之後按右上角「確認」就能啟動；想改哪一片，點它按「設定」。')),
       add: (type) => {
         if (type === 'command' && cur.pieces.some((p) => p.type === 'command'))
           return notice('每顆光球只能有一個「指令」', '一顆光球只需要一個暗號，所以只能放一片「指令」拼圖。');
@@ -320,7 +321,7 @@ export async function orbsView(h, show, call) {
     closePop();
     const box = stage.querySelector('#plane');
     box.querySelectorAll('.piece,.empty,.banner').forEach((n) => n.remove());
-    if (!cur.pieces.length) box.append(h('div', { class: 'empty' }, '還沒有拼圖。從下面點一片放上來。'));
+    if (!cur.pieces.length) box.append(h('div', { class: 'empty' }, '還沒有拼圖。從下面點一片放上來，或按「從模板開始」。'));
     for (const p of cur.pieces) {
       const b = h(
         'button',

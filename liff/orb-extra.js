@@ -57,7 +57,9 @@ export function tray(ui, cur, state, on) {
         b.addEventListener('click', () => !held() && on.add(type));
         row.append(b);
       }
-      return body.replaceChildren(h('p', {}, '點拼圖放到上面的平面；長按拼圖看說明。'), row);
+      const tpl = h('button', { class: 'btn3d ghost small', id: 'tpl-open', type: 'button' }, '📋 從模板開始');
+      tpl.addEventListener('click', () => templateSheet(ui, cur, state, on.placed));
+      return body.replaceChildren(h('p', {}, '點拼圖放到上面的平面；長按拼圖看說明。不知道怎麼拼，可以先選一個模板再改。'), row, tpl);
     }
     if (pick.value === 'face') {
       const row = h('div', { class: 'faces' });
@@ -129,6 +131,38 @@ export function addGroupHelp(ui, basicId, refresh) {
     ['按下面的「我綁定好了」，對話對象就會出現那個群組。'],
   ];
   sheet('新增群組', '官方帳號沒有辦法用連結自己加入群組，要由群組成員邀請它。', [['我綁定好了', refresh], ['先不用', null, 'ghost']], [h('ol', { class: 'steps' }, steps.map((t) => h('li', {}, t)))], true);
+}
+
+/**
+ * 模板: ready-made sets of pieces (from the server). Picking one replaces what is on the orb,
+ * after asking when the orb is not empty. The pieces arrive with their settings, so no AI is used.
+ */
+export function templateSheet(ui, cur, state, placed) {
+  const { h, sheet, server } = ui;
+  const place = async (t) => {
+    if (!(await server('orb_template', { slot: cur.slot, id: t.id }, '放上拼圖…'))) return;
+    placed(t);
+  };
+  const list = h(
+    'div',
+    { class: 'tpls' },
+    (state.templates ?? []).map((t) => {
+      const b = h(
+        'button',
+        { class: 'tpl', type: 'button' },
+        h('b', {}, t.name, h('i', {}, t.where === 'me' ? '個人對話' : '群組')),
+        h('small', {}, t.blurb),
+        h('span', {}, t.pieces.map((p) => TYPES[p.type][0]).join('・')),
+      );
+      b.addEventListener('click', () => {
+        b.closest('.scrim')?.remove();
+        if (!cur.pieces.length) return place(t);
+        sheet(`換成「${t.name}」？`, '這顆光球目前的拼圖會被模板取代，光球會先關閉，等你看過再啟動。', [['取代', () => place(t)], ['取消', null, 'ghost']], [], true);
+      });
+      return b;
+    }),
+  );
+  sheet('從模板開始', '選一個最接近的，放好之後每片拼圖都可以再改。模板本身不用 AI 額度。', [['取消', null, 'ghost']], [list]);
 }
 
 /**
