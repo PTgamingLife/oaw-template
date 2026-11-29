@@ -469,7 +469,7 @@ export async function orbsView(h, show, call) {
     const alone = cur.pieces.filter((p) => cur.pieces.length > 1 && !linked.has(p.id)).map((p) => TYPES[p.type][0]);
     // Under each piece: what it will really do, written by the program from its settings.
     const real = new Map(does.map((d) => [d.id, d.text]));
-    const list = h('ul', {}, cur.pieces.map((p) => h('li', {}, h('b', {}, TYPES[p.type][0]), `：${p.text}`, real.get(p.id) ? h('small', {}, `實際會做：${real.get(p.id)}`) : null)));
+    const list = h('ul', {}, cur.pieces.map((p) => h('li', {}, h('b', {}, TYPES[p.type][0]), `：${p.text}`, real.get(p.id) ? h('small', {}, `會做：${real.get(p.id)}`) : null)));
     // The AI must say what it cannot do; show that part where it cannot be missed.
     const cannot = /做不到/.test(note || '');
     const slot = cur.slot;

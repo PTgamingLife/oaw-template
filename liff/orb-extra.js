@@ -180,13 +180,13 @@ export function planSheet(ui, o, plan, note, act) {
 }
 
 /**
- * 「實際會做」 for one piece: what its settings really do (from the server, not the wording).
+ * 「會做」 for one piece: what its settings really do (from the server, not the wording).
  * A piece that was just added or edited has no settings yet, so it says what to do next.
  */
 export function realLine(h, p, real = {}) {
   if (!p.text) return null;
   const text = p.params ? real[p.id] : '';
-  return h('small', { class: 'real' }, text ? `實際會做：${text}` : '按右上角「確認」後，AI 會把這句話變成設定，這裡會顯示實際會做的事。');
+  return h('small', { class: 'real' }, text ? `會做：${text}` : '按右上角「確認」後，AI 會把這句話變成設定，這裡會顯示會做的事。');
 }
 
 /** What one orb does now, as a list: each piece with the sentence that describes it. */
