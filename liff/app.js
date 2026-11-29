@@ -336,6 +336,7 @@ async function main() {
   if (feature === 'booking') return (await import('./booking.js')).bookingView(h, show, call, me, profile);
   if (feature === 'divine') return (await import('./divine.js')).divineView(h, show, call, false);
   if (feature === 'games') return (await import('./games.js')).gamesView(h, show, me);
+  if (feature === 'scratch') return (await import('./scratch.js')).scratchView(h, show, call);
   if (cell?.content && cell.action === 'full')
     return show(h('h1', {}, cell.label), h('section', { class: 'card content' }, cell.content));
   show(h('h1', {}, me.config.oaName || '會員中心'), memberCard(me, profile), links(me.config));

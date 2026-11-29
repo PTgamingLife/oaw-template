@@ -3,6 +3,7 @@
 // they only design the account and decide how the AI answers.
 
 import { cleanFeatures, cleanForm, cleanGames, FORM_DEFAULT, type BookingForm, type Feature, type Game } from './booking-model.ts';
+import { cleanScratch, SCRATCH_DEFAULT, type Scratch } from './scratch-model.ts';
 
 /**
  * What the owner can set: whether the AI answers customers, how often per customer a day, and
@@ -23,6 +24,9 @@ export type Outward = {
   notifyBooking: boolean;
   /** 小遊戲: which of the hosted games the games cell lists. */
   games: Game[];
+  /** 刮刮樂: the activity, and whether a win is told to the secretary (off unless switched on). */
+  scratch: Scratch;
+  notifyScratch: boolean;
 };
 export const OUTWARD_DEFAULT: Outward = {
   ai: true,
@@ -35,6 +39,8 @@ export const OUTWARD_DEFAULT: Outward = {
   booking: FORM_DEFAULT,
   notifyBooking: true,
   games: cleanGames(null),
+  scratch: SCRATCH_DEFAULT,
+  notifyScratch: false,
 };
 export const CAP_MIN = 1;
 export const CAP_MAX = 20;
@@ -54,6 +60,8 @@ export function cleanOutward(v: unknown): Outward {
     features: cleanFeatures(o.features),
     booking: cleanForm(o.booking),
     games: cleanGames(o.games),
+    scratch: cleanScratch(o.scratch),
+    notifyScratch: o.notifyScratch === true,
     notifyBooking: typeof o.notifyBooking === 'boolean' ? o.notifyBooking : OUTWARD_DEFAULT.notifyBooking,
   };
 }
@@ -86,8 +94,8 @@ export const DIGEST_TIME = '21:00';
 export const DIGEST_MARK = '【今日顧客摘要】';
 const NAMES_MAX = 5;
 /** What happened since the last summary. `people` are customers who asked for a person. */
-export type Tally = { friends: number; messages: number; ai: number; human: number; capped: number; bookings: number; people: string[] };
-export type TallyKey = 'friends' | 'messages' | 'ai' | 'human' | 'capped' | 'bookings';
+export type Tally = { friends: number; messages: number; ai: number; human: number; capped: number; bookings: number; scratch: number; wins: number; people: string[] };
+export type TallyKey = 'friends' | 'messages' | 'ai' | 'human' | 'capped' | 'bookings' | 'scratch' | 'wins';
 const count = (v: unknown) => (Number.isInteger(v) && (v as number) > 0 ? Math.min(v as number, 99999) : 0);
 export function cleanTally(v: unknown): Tally {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
@@ -98,6 +106,8 @@ export function cleanTally(v: unknown): Tally {
     human: count(o.human),
     capped: count(o.capped),
     bookings: count(o.bookings),
+    scratch: count(o.scratch),
+    wins: count(o.wins),
     people: (Array.isArray(o.people) ? o.people : []).filter((n) => typeof n === 'string' && n.trim()).slice(0, NAMES_MAX),
   };
 }
@@ -109,13 +119,14 @@ export function bump(tally: Tally, key: TallyKey, name = ''): Tally {
     next.people = [...next.people, who];
   return next;
 }
-export const hasActivity = (t: Tally) => t.friends + t.messages + t.ai + t.human + t.capped + t.bookings > 0;
+export const hasActivity = (t: Tally) => t.friends + t.messages + t.ai + t.human + t.capped + t.bookings + t.scratch > 0;
 /** The summary the owner reads on their secretary account. `md` is the date, like 11/29. */
 export function digestText(t: Tally, md: string) {
   const lines = [`${DIGEST_MARK}${md}`, `新好友 ${t.friends} 位｜顧客訊息 ${t.messages} 則｜AI 回覆 ${t.ai} 則`];
   if (t.human) lines.push(`想找真人 ${t.human} 位${t.people.length ? `：${t.people.join('、')}${t.human > t.people.length ? ' 等' : ''}` : ''}`);
   if (t.capped) lines.push(`AI 回覆達上限 ${t.capped} 位`);
   if (t.bookings) lines.push(`新預約 ${t.bookings} 筆`);
+  if (t.scratch) lines.push(`刮刮樂 ${t.scratch} 次，中獎 ${t.wins} 次`);
   return lines.join('\n');
 }
 

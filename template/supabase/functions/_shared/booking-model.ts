@@ -60,9 +60,9 @@ export function splitLink(text: string) {
 }
 
 /** 格子功能: what a menu cell opens instead of its designed content. */
-export const FEATURES = ['', 'booking', 'divine', 'games'] as const;
+export const FEATURES = ['', 'booking', 'divine', 'games', 'scratch'] as const;
 export type Feature = (typeof FEATURES)[number];
-export const FEATURE_NAME: Record<string, string> = { booking: '預約表單', divine: '今日卜卦', games: '小遊戲' };
+export const FEATURE_NAME: Record<string, string> = { booking: '預約表單', divine: '今日卜卦', games: '小遊戲', scratch: '刮刮樂' };
 /** Eight slots, one per menu cell; unknown values become '' (the designed content). */
 export const cleanFeatures = (v: unknown): Feature[] =>
   Array.from({ length: 8 }, (_, i) => {
