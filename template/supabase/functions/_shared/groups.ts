@@ -67,13 +67,13 @@ const taipeiDay = (offset = 0) =>
 export async function upcomingEvents(sourceId: string | null, days = 7) {
   let q = db
     .from(T('records'))
-    .select('day,time,title')
+    .select('day,time,title,place')
     .eq('kind', 'event')
     .gte('day', taipeiDay())
     .lte('day', taipeiDay(days));
   if (sourceId) q = q.eq('source_id', sourceId);
   const { data } = await q.order('day', { ascending: true }).limit(40);
-  return (data ?? []) as { day: string; time: string; title: string }[];
+  return (data ?? []) as { day: string; time: string; title: string; place?: string }[];
 }
 
 async function compose(mode: 'polish' | 'write' | 'ask', requestId: string, extra: object) {
@@ -105,8 +105,8 @@ export async function aprDigest(requestId: string, messages: unknown[], focus = 
 
 export const fmt = (iso: string) =>
   new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 16);
-export const eventLine = (e: { day: string; time: string; title: string }) =>
-  `${e.day.slice(5)} ${e.time} ${e.title}`.replace('  ', ' ');
+export const eventLine = (e: { day: string; time: string; title: string; place?: string }) =>
+  `${e.day.slice(5)} ${e.time} ${e.title}${e.place ? `＠${e.place}` : ''}`.replace('  ', ' ');
 
 /** Bind a group (owner only), keeping LINE's group name for the owner's list. */
 export async function bindNamedGroup(line: Line, source: any) {

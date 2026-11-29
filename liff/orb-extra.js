@@ -131,10 +131,45 @@ export function addGroupHelp(ui, basicId, refresh) {
   sheet('新增群組', '官方帳號沒有辦法用連結自己加入群組，要由群組成員邀請它。', [['我綁定好了', refresh], ['先不用', null, 'ghost']], [h('ol', { class: 'steps' }, steps.map((t) => h('li', {}, t)))], true);
 }
 
+/**
+ * 對話對象: an orb may serve several conversations, and a conversation may have several orbs.
+ * `changed()` marks the orb edited; `refresh()` reads the group list again.
+ */
+export function targetPicker(ui, cur, state, targets, changed, refresh) {
+  const { h, sheet } = ui;
+  const btn = h('button', { id: 'orb-target', type: 'button', 'aria-haspopup': 'dialog' });
+  const draw = () => (btn.textContent = cur.targets.map((id) => targets().find((t) => t.id === id)?.name).filter(Boolean).join('、') || '請選擇…');
+  const open = () => {
+    const list = h(
+      'div',
+      { class: 'checks' },
+      targets().map((t) => {
+        const others = state.orbs.filter((o) => o.slot !== cur.slot && o.slot <= 3 && (o.targets ?? [o.target]).includes(t.id)).map((o) => o.name);
+        const box = h('input', { type: 'checkbox', value: t.id });
+        box.checked = cur.targets.includes(t.id);
+        return h('label', {}, box, h('span', {}, t.name, others.length ? h('small', {}, `${others.join('、')}也在這個對話`) : null));
+      }),
+    );
+    sheet('對話對象（可複選）', '這顆光球的拼圖會在每個勾選的對話運作。「統計」「公告」只在群組運作；「學習」「卜卦」只在個人對話運作。', [
+      ['好了', () => {
+        cur.targets = [...list.querySelectorAll('input:checked')].map((i) => i.value);
+        cur.target = cur.targets[0] ?? '';
+        changed();
+        draw();
+      }],
+      ['＋ 新增群組', () => addGroupHelp(ui, window.OAW?.basicId, async () => (await refresh()) && open()), 'ghost'],
+      ['取消', null, 'ghost'],
+    ], [list]);
+  };
+  btn.addEventListener('click', open);
+  draw();
+  return btn;
+}
+
 /** Long-press on an orb: say in plain words what it should do, or switch it on and off. */
 export function adjustSheet(ui, o, act) {
   const { h, sheet } = ui;
-  const ready = o.pieces.length && o.target && o.pieces.every((p) => p.params);
+  const ready = o.pieces.length && (o.targets?.length || o.target) && o.pieces.every((p) => p.params);
   const ta = h('textarea', {
     id: 'adjust-text',
     rows: '3',

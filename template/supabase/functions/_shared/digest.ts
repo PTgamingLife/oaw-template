@@ -2,7 +2,7 @@
 import { BRAND } from './onboarding.ts';
 
 type Digest = {
-  events?: { date: string; time: string; title: string }[];
+  events?: { date: string; time: string; title: string; place?: string }[];
   expenses?: { date: string; amount: number; note: string }[];
   todos?: { text: string }[];
   life?: { date: string; text: string }[];
@@ -30,9 +30,10 @@ export function digestRows(d: Digest, sourceId: string | null = null) {
     title: string,
     time = '',
     amount: number | null = null,
-  ) => ({ kind, day, time, title, amount, source_id: sourceId });
+    place = '',
+  ) => ({ kind, day, time, title, amount, place: place.trim().slice(0, 80), source_id: sourceId });
   return [
-    ...(d.events ?? []).map((e) => row('event', e.date, e.title, e.time)),
+    ...(d.events ?? []).map((e) => row('event', e.date, e.title, e.time, null, e.place ?? '')),
     ...(d.expenses ?? []).map((e) => row('expense', e.date, e.note || '支出', '', e.amount)),
     ...(d.todos ?? []).map((t) => row('todo', null, t.text)),
     ...(d.life ?? []).map((l) => row('life', l.date, l.text)),
@@ -59,7 +60,7 @@ const section = (title: string, rows: string[]) =>
 /** Summary card pushed to the owner; null when nothing was recorded. */
 export function digestCard(d: Digest, liffUrl = '', title = '🌙 今天的整理') {
   const events = (d.events ?? []).map((e) =>
-    `${e.date.slice(5)} ${e.time} ${e.title}`.replace('  ', ' '),
+    `${e.date.slice(5)} ${e.time} ${e.title}${e.place ? `＠${e.place}` : ''}`.replace('  ', ' '),
   );
   const expenses = (d.expenses ?? []).map((e) => `${e.note || '支出'} ${e.amount} 元`);
   const todos = (d.todos ?? []).map((t) => `・${t.text}`);

@@ -7,6 +7,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process';
 import { validateConfig } from '../template/supabase/functions/_shared/logic.ts';
 import { defaultOrbs, orbMenu } from '../template/supabase/functions/_shared/orb-model.ts';
+import { supabaseProject } from './oaw-supabase.mjs';
 
 const DRY = process.argv.includes('--dry-run');
 const E = (name) => (process.env[name] ?? '').trim();
@@ -176,43 +177,6 @@ async function lineToken(id, secret) {
   return (await res.json()).access_token;
 }
 
-async function supabaseProject(token, px, previous) {
-  const known = E('OAW_SB_REF') || previous;
-  if (known) return known;
-  const orgs = await api(SB, '/v1/organizations', { token }).catch((e) => {
-    // Keep Supabase's own reason: without it nobody can tell an expired token from a limited one.
-    if (/HTTP 40[13]/.test(e.message))
-      throw Error(
-        `Supabase Token 不能用（${e.message.replace(/^.*→ /, '')}）：請到 Supabase 的 Access Tokens 重新產生一組再試一次`,
-      );
-    throw e;
-  });
-  let org = E('OAW_SB_ORG') || orgs[0]?.id;
-  // A brand-new Supabase account has no organization yet: make one, so the owner need not.
-  if (!org)
-    org = (
-      await api(SB, '/v1/organizations', { token, method: 'POST', body: { name: 'My Secretary' } }).catch(() => null)
-    )?.id;
-  if (!org) throw Error('Supabase 帳號還沒有 Organization：請先到 Supabase 建立一個 Organization（名稱隨意、方案選 Free）再試一次');
-  const created = await api(SB, '/v1/projects', {
-    token,
-    method: 'POST',
-    body: {
-      name: `${px}-oa`,
-      organization_id: org,
-      region: E('OAW_SB_REGION') || 'ap-northeast-1',
-      db_pass: E('OAW_SB_DB_PASS') || randomBytes(24).toString('base64url'),
-    },
-  }).catch((e) => {
-    if (/free projects|maximum limits/i.test(e.message))
-      throw Error(
-        'Supabase 免費方案最多 2 個專案，已經滿了：請在 Variables 設定 OAW_SB_REF 使用既有專案，或到 Supabase 暫停一個不用的專案',
-      );
-    throw e;
-  });
-  return created.id ?? created.ref;
-}
-
 async function waitHealthy(token, ref) {
   for (let i = 0; i < 60; i++) {
     const p = await api(SB, `/v1/projects/${ref}`, { token });
@@ -255,8 +219,18 @@ async function main() {
   const loginToken = await lineToken(login.id, login.secret);
   step('line_login');
 
-  const ref = await supabaseProject(sbToken, px, previous.project_ref);
+  // Look at the account first, then use, restore, create or share a project (oaw-supabase.mjs).
+  const { ref, reused } = await supabaseProject((path, o = {}) => api(SB, path, { token: sbToken, ...o }), {
+    px,
+    known: E('OAW_SB_REF') || previous.project_ref,
+    org: E('OAW_SB_ORG'),
+    region: E('OAW_SB_REGION') || 'ap-northeast-1',
+    pass: E('OAW_SB_DB_PASS') || randomBytes(24).toString('base64url'),
+  });
   status.project_ref = ref;
+  // The free plan was full, so this app shares an existing project (its own prefix keeps it apart).
+  if (reused) status.project_shared = reused;
+  else if (previous.project_shared) status.project_shared = previous.project_shared;
   step('supabase_project', ref);
   await waitHealthy(sbToken, ref);
   await api(SB, `/v1/projects/${ref}/database/query`, {

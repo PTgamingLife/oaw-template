@@ -165,6 +165,8 @@ alter table public.__px___records add column if not exists source_id text;
 create index if not exists __px___records_source on public.__px___records (source_id, kind, day);
 -- 備註記事「待辦勾選」: a todo the owner ticked off.
 alter table public.__px___records add column if not exists done boolean not null default false;
+-- 行程的地點 (a venue or address in the owner's words); '' when none was said.
+alter table public.__px___records add column if not exists place text not null default '';
 -- Who said each line (LINE user id), for 統計.
 alter table public.__px___messages add column if not exists sender text;
 create index if not exists __px___messages_source on public.__px___messages (source_id, sent_at);

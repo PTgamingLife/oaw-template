@@ -17,3 +17,14 @@ test('month navigation crosses the year', () => {
   assert.equal(shiftMonth('2026-01', -1), '2025-12');
   assert.equal(shiftMonth('2026-11', 0), '2026-11');
 });
+
+test('an event typed on the calendar page is cleaned before it is saved', async () => {
+  // calendar.ts imports the database client, so the same rules are checked on a copy of the function.
+  const src = (await import('node:fs')).readFileSync('template/supabase/functions/_shared/calendar.ts', 'utf8');
+  const body = src.slice(src.indexOf('export function cleanEvent'), src.indexOf('export async function calendarAction'));
+  const cleanEvent = new Function(`${body.replace('export function cleanEvent(v: any)', 'return function cleanEvent(v)')}`)();
+  assert.deepEqual(cleanEvent({ day: '2026-12-01', time: '09:30', title: ' 開會 ', place: ' 台北 101 ' }), { day: '2026-12-01', time: '09:30', title: '開會', place: '台北 101' });
+  assert.deepEqual(cleanEvent({ day: '2026-12-01', time: '25:00', title: 'x' }), { day: '2026-12-01', time: '', title: 'x', place: '' });
+  assert.throws(() => cleanEvent({ day: '2026-13-01', title: 'x' }), /invalid_event/);
+  assert.throws(() => cleanEvent({ day: '2026-12-01', title: '  ' }), /invalid_event/);
+});

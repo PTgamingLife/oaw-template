@@ -9,6 +9,7 @@ import {
   cleanTemplate,
   explainPiece,
   FACES,
+  hasGroup,
   defaultOrbs,
   localIssues,
   menuButtons,
@@ -44,7 +45,7 @@ export async function loadOrbs(): Promise<Orb[]> {
     try {
       return [cleanOrb(row, slot, groups)];
     } catch {
-      return slot === 4 ? [] : [{ ...base[slot - 1], on: false, pieces: [], links: [], target: '' }];
+      return slot === 4 ? [] : [{ ...base[slot - 1], on: false, pieces: [], links: [], targets: [], target: '' }];
     }
   });
 }
@@ -107,7 +108,7 @@ async function askOrb(orb: Orb, answers: Record<string, unknown>, request: strin
     body: JSON.stringify({
       requestId,
       // No conversation chosen yet: treat it as a group so group-only pieces can be proposed.
-      target: orb.target === 'me' ? 'me' : 'group',
+      target: !hasGroup(orb) && orb.targets.length ? 'me' : orb.targets.includes('me') ? 'both' : 'group',
       // 顯示介面: the AI picks one layout from this face's list (never anything else).
       ...(orb.face ? { face: orb.face, templates: FACES[orb.face], template: orb.template } : {}),
       // The owner's request in plain words (長按光球).
@@ -170,8 +171,9 @@ export async function orbAction(action: string, body: any, requestId: string) {
     return { proposal: cleanPlan(data, orb), note: typeof data.note === 'string' ? data.note.slice(0, 300) : '' };
   }
   if (action === 'orb_save') {
-    // A draft: an orb that is no longer complete goes dark until it is confirmed again.
-    await put({ ...orb, on: orb.on && orbReady(orb, orbs) });
+    // A draft: the orb stays lit. A piece whose words changed has no settings until 確認,
+    // so only that piece rests; the others keep running.
+    await put({ ...orb, on: orb.on && !localIssues(orb, orbs).length });
     return { ...(await view(orbs)), timed: await syncCron(orbs) };
   }
   if (action !== 'orb_check') throw Error('unknown_action');
@@ -200,7 +202,8 @@ export async function orbAction(action: string, body: any, requestId: string) {
     note = issues.length || typeof data.note !== 'string' ? '' : data.note.slice(0, 300);
   }
   // Confirming never lights the orb by itself; the owner presses 啟動 (orb_toggle) after this.
-  await put({ ...orb, on: orb.on && !issues.length });
+  // A lit orb stays lit while the AI still has a question: only the piece it asks about rests.
+  await put({ ...orb, on: orb.on && !localIssues(orb, orbs).length });
   await syncCron(orbs);
   // `proposal`: pieces the AI suggests adding or removing; shown to the owner, applied only on agreement.
   // `does`: what each piece will really do, written from its settings (not the AI's wording).

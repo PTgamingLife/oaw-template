@@ -30,15 +30,18 @@ test('record rows all share the same keys for bulk insert', () => {
   const rows = digestRows(sample);
   assert.equal(rows.length, 4);
   for (const r of rows)
-    assert.deepEqual(Object.keys(r).sort(), ['amount', 'day', 'kind', 'source_id', 'time', 'title']);
+    assert.deepEqual(Object.keys(r).sort(), ['amount', 'day', 'kind', 'place', 'source_id', 'time', 'title']);
   assert.deepEqual(rows[2], {
     kind: 'expense',
     day: '2026-11-12',
     time: '',
     title: '支出',
     amount: 80,
+    place: '',
     source_id: null,
   });
+  // An event keeps the place the chat named; everything else has none.
+  assert.equal(digestRows({ events: [{ date: '2026-11-30', time: '10:00', title: '開會', place: ' 台北 101 ' }] })[0].place, '台北 101');
 });
 
 test('summary card lists sections with a total, and is skipped when empty', () => {

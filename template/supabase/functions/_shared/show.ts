@@ -10,13 +10,13 @@ type Line = Parameters<typeof tallyData>[2];
 const taipei = (ms = Date.now()) => new Date(ms + 8 * 3600 * 1000).toISOString().slice(0, 10);
 
 /** This month's expenses of one conversation: total, biggest titles, and the last 7 days. */
-async function money(source: string) {
+async function money(sources: string[]) {
   const month = taipei().slice(0, 7);
   const { data } = await db
     .from(T('records'))
     .select('day,title,amount')
     .eq('kind', 'expense')
-    .eq('source_id', source)
+    .in('source_id', sources)
     .gte('day', `${month}-01`)
     .order('day', { ascending: true })
     .limit(500);
@@ -40,11 +40,11 @@ async function money(source: string) {
   };
 }
 
-async function notes(source: string) {
+async function notes(sources: string[]) {
   const { data } = await db
     .from(T('records'))
     .select('id,kind,day,time,title,amount,done,created_at')
-    .eq('source_id', source)
+    .in('source_id', sources)
     .gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString())
     .order('created_at', { ascending: false })
     .limit(80);
@@ -66,15 +66,17 @@ async function notes(source: string) {
  */
 export async function showData(orb: Orb, owner: string, line: Line, body: any, requestId: string) {
   if (!orb.face) throw Error('orb_no_face');
-  const source = orb.target === 'me' ? owner : orb.target;
+  // An orb serving several conversations shows them together; 統計 counts its first group.
+  const sources = orb.targets.map((t) => (t === 'me' ? owner : t));
+  const source = orb.targets.find((t) => t !== 'me') ?? owner;
   const head = { slot: orb.slot, name: orb.name, face: orb.face, faceName: FACE_NAME[orb.face], template: orb.template };
   if (orb.face === 'calendar') return head;
   if (orb.face === 'notes') {
     if (Number.isSafeInteger(body.id) && typeof body.done === 'boolean')
-      await db.from(T('records')).update({ done: body.done }).eq('id', body.id).eq('source_id', source).eq('kind', 'todo');
-    return { ...head, notes: await notes(source) };
+      await db.from(T('records')).update({ done: body.done }).eq('id', body.id).in('source_id', sources).eq('kind', 'todo');
+    return { ...head, notes: await notes(sources) };
   }
-  const piece = orb.target === 'me' ? null : pieceOf(orb, 'stats');
+  const piece = source === owner ? null : pieceOf(orb, 'stats');
   let tally = null,
     tallyNote = '';
   if (piece && body.count === true) {
@@ -101,6 +103,6 @@ export async function showData(orb: Orb, owner: string, line: Line, body: any, r
     measures: piece ? (((piece.params as any).measures ?? []) as { name: string; unit: string }[]) : [],
     tally,
     tallyNote,
-    money: await money(source),
+    money: await money(sources),
   };
 }

@@ -78,10 +78,10 @@ test('the 學習 piece: default times, own chat only, an evening and a morning j
   assert.deepEqual(cleanParams('study', { time: '22:15', review: '06:00' }), { time: '22:15', review: '06:00' });
   assert.deepEqual(cleanParams('study', { time: '25:00', review: 'early' }), { time: '21:00', review: '07:30' });
   const piece = { id: 2, type: 'study', text: '每晚考我', x: 0.5, y: 0.5, params: { time: '21:00', review: '07:30' } } as any;
-  const orb = { slot: 1, name: '學習', target: 'me', on: true, face: '', template: '', persona: '', pieces: [piece], links: [] } as any;
+  const orb = { slot: 1, name: '學習', target: 'me', targets: ['me'], on: true, face: '', template: '', persona: '', pieces: [piece], links: [] } as any;
   assert.match(explainPiece(piece, orb), /每天 21:00 考當天的題目，隔天 07:30 複習/);
   assert.deepEqual(localIssues(orb, [orb]), []);
-  assert.equal(localIssues({ ...orb, target: 'C' + 'a'.repeat(32) }, [orb])[0].code, 'me_only');
+  assert.equal(localIssues({ ...orb, target: 'C' + 'a'.repeat(32), targets: ['C' + 'a'.repeat(32)] }, [orb])[0].code, 'me_only');
   // 21:00 and 07:30 in Taipei are 13:00 and 23:30 UTC.
   assert.deepEqual(cronJobs([orb]).slice(1), [{ name: 'studyq-1-2', cron: '0 13 * * *' }, { name: 'studyr-1-2', cron: '30 23 * * *' }]);
   assert.deepEqual(parseJob('studyr-1-2'), { kind: 'studyr', slot: 1, piece: 2 });

@@ -63,13 +63,19 @@ test('orbs from the page are validated: unknown groups, bad pieces and links are
   );
 });
 
-test('local checks: target, one conversation per orb, data source, group-only pieces', () => {
+test('local checks: target, data source, pieces that fit none of the conversations', () => {
   const orbs = defaultOrbs();
+  // Two orbs may serve the same conversation: that is no longer an issue.
   const two = cleanOrb({ target: 'me', pieces: [{ id: 1, type: 'push', text: '' }] }, 2, []);
   const codes = localIssues(two, orbs).map((i) => i.code);
-  assert.deepEqual(codes, ['target_used', 'no_text', 'no_source']);
+  assert.deepEqual(codes, ['no_text', 'no_source']);
   const stats = cleanOrb({ target: 'me', pieces: [{ id: 1, type: 'stats', text: '統計便當' }] }, 3, []);
   assert.ok(localIssues(stats, [stats]).some((i) => i.code === 'group_only'));
+  // With a group among its conversations the same piece has somewhere to run.
+  const both = cleanOrb({ targets: ['me', 'C1'], pieces: [{ id: 1, type: 'stats', text: '統計便當' }] }, 3, ['C1']);
+  assert.deepEqual(both.targets, ['me', 'C1']);
+  assert.equal(both.target, 'me');
+  assert.ok(!localIssues(both, [both]).some((i) => i.code === 'group_only'));
   assert.deepEqual(localIssues(cleanOrb({}, 2, []), orbs).map((i) => i.code), ['target', 'empty']);
   // A dark orb contributes no menu button.
   assert.deepEqual(menuButtons([{ ...orbs[0], on: false }]), ['', '', '']);
@@ -197,7 +203,7 @@ test('AI proposals are limited to what the orb may hold, and applying one never 
   assert.ok(next.links.every(([a, b]) => a !== 5 && b !== 5));
   assert.deepEqual(next.links.at(-1), [4, 6]);
   // An empty group orb takes the whole set and the proposed page.
-  const empty = { ...defaultOrbs()[1], target: 'C1' };
+  const empty = { ...defaultOrbs()[1], target: 'C1', targets: ['C1'] };
   const whole = cleanPlan({ face: 'stats', suggest: [{ type: 'record', text: '記下訂餐' }, { type: 'stats', text: '統計便當' }], drop: [] }, empty);
   const built = applyPlan(empty, whole);
   assert.equal(built.face, 'stats');
@@ -236,4 +242,44 @@ test('what a piece really does is written from its settings, and measures are ad
   assert.match(text, /僅供參考/);
   // Without measures nothing about estimates appears.
   assert.doesNotMatch(tallyText(tallyTotals([{ who: 'M1', item: '雞腿', qty: 1, note: '', line: 1 }], [], 'last'), '便當', true, (l) => l), /估算/);
+});
+
+test('several orbs on one conversation act as one; one orb serves several conversations', async () => {
+  const { orbFor, orbsFor, orbClaims, pieceOf } = await import('../template/supabase/functions/_shared/orb-logic.ts');
+  const P = (id: number, type: any, params: object | null) => ({ id, type, text: 'x', x: 0.5, y: 0.5, params });
+  const mk = (slot: number, targets: string[], pieces: any[], on = true) =>
+    ({ ...defaultOrbs()[1], slot, name: `光球 ${slot}`, on, targets, target: targets[0] ?? '', pieces }) as any;
+  const a = mk(1, ['me', 'C1'], [P(1, 'record', { topic: '行程' }), P(2, 'command', { word: '行事曆', show: 'calendar' }), P(3, 'stats', { subject: '便當', word: '統計' }), P(4, 'divine', {})]);
+  const b = mk(2, ['C1'], [P(1, 'record', { topic: '' }), P(2, 'command', { word: '小秘', show: 'summary' }), P(3, 'push', null)]);
+  const off = mk(3, ['C1'], [P(1, 'answer', {})], false);
+  const orbs = [a, b, off];
+  assert.deepEqual(orbsFor(orbs, 'C1').map((o: any) => o.slot), [1, 2]);
+  const group = orbFor(orbs, 'C1')!;
+  // The lower slot wins a disagreement; a piece waiting for 確認 and a dark orb do nothing.
+  assert.equal(pieceOf(group, 'record')?.params?.topic, '行程');
+  assert.equal(pieceOf(group, 'push'), null);
+  assert.equal(pieceOf(group, 'answer'), null);
+  // 卜卦 is for the owner's chat only, 統計 for groups only.
+  assert.equal(pieceOf(group, 'divine'), null);
+  assert.ok(pieceOf(group, 'stats'));
+  const me = orbFor(orbs, 'me')!;
+  assert.equal(pieceOf(me, 'stats'), null);
+  assert.ok(pieceOf(me, 'divine'));
+  // Each orb keeps its own cue word.
+  assert.deepEqual(group.parts.map((o: any) => pieceOf(o, 'command')?.params?.word), ['行事曆', '小秘']);
+  assert.equal(group.target, 'C1');
+  assert.ok(orbClaims(orbs, 'C1') && !orbClaims(orbs, 'C2'));
+  assert.equal(orbFor(orbs, 'C2'), null);
+});
+
+test('a reminder card links each place to a map search', async () => {
+  const { eventsCard } = await import('../template/supabase/functions/_shared/event-card.ts');
+  const { mapUrl, buildIcs } = await import('../template/supabase/functions/_shared/ics.ts');
+  assert.equal(mapUrl('台北 101'), 'https://www.google.com/maps/search/?api=1&query=%E5%8F%B0%E5%8C%97%20101');
+  const card = eventsCard('⏰ 今天的行程', [{ time: '10:00', title: '開會', place: '台北 101' }, { time: '', title: '交報告', place: '' }]) as any;
+  const rows = card.contents.body.contents;
+  assert.equal(rows.length, 3);
+  assert.equal(rows[1].action.uri, mapUrl('台北 101'));
+  assert.match(card.altText, /10:00 開會＠台北 101、交報告/);
+  assert.match(buildIcs([{ id: 1, day: '2026-11-30', time: '10:00', title: '開會', place: '台北 101, 89F' }], 'x', 't1'), /LOCATION:台北 101\\, 89F\r\n/);
 });

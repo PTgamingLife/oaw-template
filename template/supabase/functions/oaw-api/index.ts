@@ -134,7 +134,7 @@ Deno.serve(async (req) => {
     const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
     const { data } = await db
       .from(T('records'))
-      .select('id,day,time,title')
+      .select('id,day,time,title,place')
       .eq('kind', 'event')
       .gte('day', since)
       .order('day', { ascending: true })
@@ -269,10 +269,10 @@ Deno.serve(async (req) => {
       await line.call(`/v2/bot/user/${user.sub}/richmenu`, undefined, 'DELETE').catch(() => null);
       return respond({ ok: true, richMenuId: id });
     }
-    if (body.action === 'cal_month' || body.action === 'cal_delete') {
+    if (['cal_month', 'cal_delete', 'cal_add', 'cal_edit'].includes(body.action)) {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);
       // Looking needs an unlocked owner; removing an entry needs the PIN.
-      await guardOwner(user.sub, body.action === 'cal_delete');
+      await guardOwner(user.sub, body.action !== 'cal_month');
       return respond(await calendarAction(body.action, body));
     }
     if (body.action === 'orb_menu_publish') {
