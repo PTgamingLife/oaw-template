@@ -3,6 +3,7 @@
 // edits a draft. Nothing goes live until 套用並發布 (PIN).
 import { takePositioning } from './positioning.js';
 import { securityMessage } from './security.js';
+import { pageTools } from './design-page.js';
 
 const SUGGESTIONS = ['選單改成 6 格', '換一組暖色系的配色', '選單形狀改成拱門', '卡片簡潔一點', '卡片放大一點', '第 2 格改成「菜單」', '歡迎訊息寫得親切一點'];
 const MAX_FILE = 5 * 1024 * 1024; // what the owner may pick
@@ -132,6 +133,7 @@ export async function designView(h, show, call, drawMenu, menuAreas) {
       return p;
     });
   }
+  let wasPaging = false;
   function render() {
     const colours = themes[draft.theme];
     title.textContent = draft.oaName || '官方帳號';
@@ -141,14 +143,47 @@ export async function designView(h, show, call, drawMenu, menuAreas) {
       const label = c.label || `功能 ${shown + 1}`;
       chat.append(h('div', { class: 'tap' }, label));
       const body = c.action === 'full' ? '（打開會員頁面）' : c.action === 'web' ? `（打開網頁）${c.content}` : c.content || draft.failure;
-      chat.append(c.format === 'card' || c.action !== 'message' ? card(label, body, colours[shown % 4], true) : h('div', { class: 'bubble' }, body));
+      // A one-page site is shown as the page itself, with its picture buttons.
+      if (pages.isPage(shown)) {
+        const back = h('button', { class: 'chip d-menu-back', type: 'button' }, '← 回選單預覽');
+        back.addEventListener('click', () => ((shown = null), render()));
+        chat.append(pages.preview(shown, busy), back);
+      } else chat.append(c.format === 'card' || c.action !== 'message' ? card(label, body, colours[shown % 4], true) : h('div', { class: 'bubble' }, body));
     }
-    chat.scrollTop = chat.scrollHeight;
+    // While a page is previewed it takes the whole phone; the menu comes back with 回選單預覽.
+    const paging = Boolean(chat.querySelector('.d-page'));
+    canvas.hidden = paging;
+    if (paging !== wasPaging || !paging) chat.scrollTop = paging ? chat.querySelector('.tap').offsetTop - 6 : chat.scrollHeight;
+    wasPaging = paging;
     drawMenu(canvas, { ...draft, colors: colours, fills: fills(canvas.getContext('2d')) }, draft.shape ?? 0);
     undo.disabled = busy || !history.length;
     reset.disabled = apply.disabled = busy || !dirty();
     sendBtn.disabled = input.disabled = pick.disabled = busy;
   }
+  // One-page sites: the preview and the picture slots (upload or AI) live in design-page.js.
+  let afterPick = null;
+  const pages = pageTools({
+    h,
+    call,
+    say,
+    log,
+    input,
+    draft: () => draft,
+    change,
+    colours: () => themes[draft.theme],
+    busy: (on) => ((busy = on), render()),
+    src: (name) => picture(name)?.src ?? null,
+    pickFile: (then) => ((afterPick = then), file.click()),
+    store: async (blob) => {
+      const small = await shrink(blob);
+      const { name } = await call('design_upload', { image: await base64(small) });
+      const img = new Image();
+      img.src = URL.createObjectURL(small);
+      await img.decode();
+      pictures.set(name, img);
+      return name;
+    },
+  });
   canvas.addEventListener('click', (e) => {
     const r = canvas.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * 1200,
@@ -173,8 +208,12 @@ export async function designView(h, show, call, drawMenu, menuAreas) {
       if (JSON.stringify(r.config) !== JSON.stringify(draft)) {
         history.push(JSON.stringify(draft));
         if (history.length > 30) history.shift();
+        const before = draft;
         draft = r.config;
         if (shown != null && shown >= draft.grid) shown = null;
+        // A page the AI just wrote is opened in the preview.
+        const made = draft.cells.findIndex((c, i) => i < draft.grid && c.content !== before.cells[i].content && pages.isPage(i));
+        if (made >= 0) shown = made;
       }
       say(r.summary || '已經改好了。');
       if (draft.card.head === 'image' && !draft.card.hero) say('卡片上方還沒有圖片，按左邊的 🖼 選一張照片就會放上去。');
@@ -187,9 +226,11 @@ export async function designView(h, show, call, drawMenu, menuAreas) {
     render();
   }
   // Pictures are placed by the owner, not by the AI: pick → shrink → store → choose where.
-  pick.addEventListener('click', () => file.click());
+  pick.addEventListener('click', () => ((afterPick = null), file.click()));
   file.addEventListener('change', async () => {
     const f = file.files[0];
+    const slotPick = afterPick; // set when a page's picture slot asked for the photo
+    afterPick = null;
     file.value = '';
     if (!f || busy) return;
     if (!f.type.startsWith('image/')) return say('請選一張圖片。', 'ai warn');
@@ -207,6 +248,10 @@ export async function designView(h, show, call, drawMenu, menuAreas) {
       await img.decode();
       pictures.set(name, img);
       wait.remove();
+      if (slotPick) {
+        busy = false;
+        return slotPick(name);
+      }
       const where = h('div', { class: 'm ai' }, '圖片收到了，要放在哪裡？');
       const row = h('div', { class: 'd-where' });
       const place = (text, edit, done) => {

@@ -5,6 +5,7 @@ import { lineClient, statelessToken, verifyIdToken } from '../_shared/line.ts';
 import {
   apricoKey,
   env,
+  IMAGE_BASE,
   loadConfig,
   member,
   ownerId,
@@ -28,7 +29,7 @@ import { dailyAction } from '../_shared/daily.ts';
 import { fitResult } from '../_shared/fit.ts';
 import { divineAction } from '../_shared/divine.ts';
 import { studyEdit, studyView } from '../_shared/study.ts';
-import { decodeJpeg, designChat, designOpen, designUpload, jpegSize } from '../_shared/design.ts';
+import { decodeJpeg, designChat, designImage, designOpen, designUpload, jpegSize } from '../_shared/design.ts';
 import { validateConfig } from '../_shared/logic.ts';
 import { db, T } from '../_shared/store.ts';
 import { acceptLink, aprLink, createLink, listLinks, pullInbox } from '../_shared/links.ts';
@@ -200,7 +201,7 @@ Deno.serve(async (req) => {
       const outward = isOwner && (await isOutward());
       // 格子功能 (事業官方帳號): which cells open the booking form or 今日卜卦.
       const extra = await publicFeatures();
-      return respond({ config: publicConfig(config), member: card, isOwner, ...(outward ? { outward } : {}), ...(extra ?? {}) });
+      return respond({ config: publicConfig(config), member: card, isOwner, imageBase: IMAGE_BASE, ...(outward ? { outward } : {}), ...(extra ?? {}) });
     }
     // Owner PIN and pending proposal (applied here after the PIN when one is set).
     if (typeof body.action === 'string' && body.action.startsWith('pin_')) {
@@ -241,7 +242,7 @@ Deno.serve(async (req) => {
       const q = await quota();
       return respond({ ...out, plan: q.plan ?? 'secretary', navigatorMember: q.navigatorMember === true });
     }
-    if (['design_open', 'design_chat', 'design_upload', 'design_apply'].includes(body.action)) {
+    if (['design_open', 'design_chat', 'design_upload', 'design_apply', 'design_image'].includes(body.action)) {
       // 領航者版 only. Drafting needs an unlocked owner; going live needs the PIN.
       if (!isOwner) return respond({ error: 'owner_only' }, 403);
       await guardOwner(user.sub, body.action === 'design_apply');
@@ -250,6 +251,7 @@ Deno.serve(async (req) => {
       if (body.action === 'design_chat')
         return respond(await designChat(body.request, body.config));
       if (body.action === 'design_upload') return respond(await designUpload(body.image));
+      if (body.action === 'design_image') return respond(await designImage(body));
       const next = validateConfig(body.config);
       // A menu with photos is sent as JPEG so it stays under LINE's 1 MB limit.
       const jpeg = body.type === 'jpeg';

@@ -2,7 +2,7 @@
 // changes on screen, and nothing goes live until 套用並發布. The AI returns a full settings
 // object (never code); it is validated here before the page ever sees it.
 import { THEMES, validateConfig, type Config } from './logic.ts';
-import { decodeJpeg, keepPictures, MAX_PHOTO } from './design-model.ts';
+import { decodeJpeg, keepPictures, MAX_PHOTO, pagePics } from './design-model.ts';
 export { decodeJpeg, jpegSize } from './design-model.ts';
 import { apricoKey, db, env, IMAGE_BASE, IMAGE_BUCKET, loadConfig } from './store.ts';
 
@@ -22,7 +22,7 @@ export async function designUpload(b64: unknown) {
   if ((files?.length ?? 0) >= MAX_PHOTOS) {
     // Make room: drop pictures the live settings no longer use (drafts older than a day).
     const live = await loadConfig();
-    const used = new Set([live.card.hero, ...live.cells.map((c) => c.img)]);
+    const used = new Set([live.card.hero, ...live.cells.flatMap((c) => [c.img, ...pagePics(c.content)])]);
     const stale = files!
       .filter((f) => !used.has(f.name) && Date.now() - new Date(f.created_at ?? 0).getTime() > 86400000)
       .map((f) => f.name);
@@ -46,8 +46,9 @@ export async function designChat(request: unknown, draft: unknown) {
   const res = await fetch(`${base}/design`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ requestId: `design-${crypto.randomUUID()}`, request: text, config }),
-    signal: AbortSignal.timeout(60000),
+    // pages: this app draws a full cell as a one-page site, so the AI may write one.
+    body: JSON.stringify({ requestId: `design-${crypto.randomUUID()}`, request: text, config, pages: true }),
+    signal: AbortSignal.timeout(110000),
   }).catch(() => null);
   if (res?.status === 402) throw Error('points_insufficient');
   if (res?.status === 429) throw Error('rate_limited');
@@ -60,6 +61,41 @@ export async function designChat(request: unknown, draft: unknown) {
     throw Error('design_failed');
   }
   return { config: next, summary: data.summary.slice(0, 300) };
+}
+
+/**
+ * One AI picture for a page (Aprico's /image, billed to the owner). `check` only asks how
+ * many are left this month. Returns { image (base64 JPEG), left } or { left, monthly, percent }.
+ * Throws points_insufficient / image_limit / image_refused / image_failed.
+ */
+export async function designImage(body: any) {
+  const base = env('APRICO_URL'),
+    key = await apricoKey();
+  if (!base || !key) throw Error('aprico_not_connected');
+  const cut = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const ask =
+    body?.check === true
+      ? { check: true }
+      : {
+          requestId: `image-${crypto.randomUUID()}`,
+          kind: body?.kind === 'hero' ? 'hero' : 'section',
+          oaName: (await loadConfig()).oaName,
+          title: cut(body?.title, 60),
+          text: cut(body?.text, 400),
+          wish: cut(body?.wish, 120),
+        };
+  const res = await fetch(`${base}/image`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(ask),
+    signal: AbortSignal.timeout(145000),
+  }).catch(() => null);
+  const data = await res?.json().catch(() => null);
+  if (res?.ok && data) return data;
+  if (res?.status === 402) throw Error('points_insufficient');
+  if (res?.status === 429) throw Error(data?.error === 'image_limit' ? 'image_limit' : 'rate_limited');
+  if (res?.status === 422) throw Error('image_refused');
+  throw Error('image_failed');
 }
 
 export async function designOpen() {

@@ -3,6 +3,7 @@ import { SHAPES, paintCells } from './menu-shapes.js';
 import { confirmView, securityMessage, securitySection, withPin } from './security.js';
 import { voiceCard } from './voice.js';
 import { dailyCard } from './daily.js';
+import { isPage } from './page-model.js';
 
 const app = document.getElementById('app');
 const cfg = window.OAW;
@@ -342,6 +343,13 @@ async function main() {
   if (feature === 'divine') return (await import('./divine.js')).divineView(h, show, call, false);
   if (feature === 'games') return (await import('./games.js')).gamesView(h, show, me);
   if (feature === 'scratch') return (await import('./scratch.js')).scratchView(h, show, call);
+  if (cell?.action === 'full' && isPage(cell.content)) {
+    // A one-page website, in the account's theme colours.
+    const { loadPageCss, pageNode } = await import('./page.js');
+    loadPageCss(h);
+    document.body.classList.add('page-mode');
+    return show(pageNode(h, cell.content, { colors: me.config.colors, imageBase: me.imageBase }));
+  }
   if (cell?.content && cell.action === 'full')
     return show(h('h1', {}, cell.label), h('section', { class: 'card content' }, cell.content));
   show(h('h1', {}, me.config.oaName || '會員中心'), memberCard(me, profile), links(me.config));

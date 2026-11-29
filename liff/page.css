@@ -1,0 +1,36 @@
+/* One-page website of a menu cell (liff/page.js). Colours: the account's menu theme. */
+body.page-mode { background: #fbfaf7; }
+body.page-mode main { max-width: 720px; padding: 0 0 40px; }
+.pg { color: #2b2b2b; font-size: 16px; line-height: 1.85; letter-spacing: 0.02em; }
+.pg-hero {
+  min-height: 300px; padding: 72px 28px 40px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; position: relative;
+  color: #fff; background: linear-gradient(150deg, var(--pg-deep), color-mix(in srgb, var(--pg-deep) 55%, var(--pg-c))); background-size: cover; background-position: center;
+}
+.pg-hero.has-pic { min-height: 380px; }
+.pg-hero h1 { margin: 0; font-size: clamp(28px, 8vw, 40px); line-height: 1.25; font-weight: 800; letter-spacing: 0.04em; text-wrap: balance; }
+.pg-hero p { margin: 0; font-size: 16px; opacity: 0.92; max-width: 30em; }
+.pg-hero::after { content: ''; position: absolute; left: 28px; bottom: 22px; width: 44px; height: 3px; border-radius: 2px; background: var(--pg-a); }
+.pg-sec { padding: 36px 24px 8px; }
+.pg-sec h2 { margin: 0 0 16px; font-size: 21px; font-weight: 800; letter-spacing: 0.06em; color: var(--pg-deep); display: flex; align-items: center; gap: 10px; }
+.pg-sec h2::before { content: ''; width: 6px; height: 22px; border-radius: 3px; background: var(--pg-a); }
+.pg-sec p { margin: 0 0 14px; color: #4a4a4a; }
+.pg-points { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.pg-point { background: #fff; border-radius: 18px; padding: 18px 16px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06); border-top: 4px solid var(--pg-a); display: grid; gap: 4px; }
+.pg-point b { font-size: 16px; color: var(--pg-deep); }
+.pg-point span { font-size: 14px; color: #6a6a6a; line-height: 1.7; }
+.pg-pic { margin: 6px 0 18px; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.12); position: relative; }
+.pg-pic img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.pg-qa { background: #fff; border-radius: 16px; margin-bottom: 10px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05); }
+.pg-qa summary { padding: 14px 16px; font-weight: 700; cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+.pg-qa summary::after { content: '＋'; color: var(--pg-deep); }
+.pg-qa[open] summary::after { content: '－'; }
+.pg-qa p { padding: 0 16px 14px; margin: 0; }
+.pg-btn { display: block; text-align: center; margin: 10px 0 18px; padding: 15px 20px; border-radius: 999px; font-weight: 800; letter-spacing: 0.08em; text-decoration: none; color: #fff; background: var(--pg-deep); box-shadow: 0 8px 20px color-mix(in srgb, var(--pg-deep) 40%, transparent); }
+/* 設計中心: picture buttons on a slot. */
+.pg-pic.empty { min-height: 150px; display: grid; place-items: center; background: repeating-linear-gradient(135deg, #f1efe9, #f1efe9 12px, #e8e5dc 12px, #e8e5dc 24px); box-shadow: none; }
+.pg-slot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 10px; }
+.pg-pic:not(.empty) .pg-slot, .pg-hero .pg-slot { position: absolute; right: 8px; top: 8px; padding: 0; }
+.pg-hero .pg-slot { justify-content: flex-end; }
+.pg-slot button { border: 0; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; color: #2b2a4a; background: rgba(255, 255, 255, 0.94); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2); }
+.pg-slot button.ai { color: #fff; background: linear-gradient(180deg, #8f9df5, #5866d6); }
+.pg-slot button:disabled { opacity: 0.5; }
