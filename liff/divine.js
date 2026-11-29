@@ -4,13 +4,14 @@ import { YAO_NAMES, isMoving, reading, yaoBit, yaoLabel } from './divine-model.j
 
 const SHAKE_MS = 700; // the shell rattles this long before the line shows
 
-export async function divineView(h, show, call) {
+export async function divineView(h, show, call, owner = true) {
   document.body.classList.add('brand');
   const [first, book] = await Promise.all([call('divine_get'), fetch('iching.json').then((r) => r.json())]);
   let state = first,
     busy = false;
   const note = h('p', { class: 'divine-note' });
-  const back = h('a', { class: 'back', href: '?view=orbs' }, '← 回我的 AI 秘書');
+  // A customer of a 事業官方帳號 has no secretary page to go back to.
+  const back = owner ? h('a', { class: 'back', href: '?view=orbs' }, '← 回我的 AI 秘書') : null;
 
   // Lines are drawn top (上) to bottom (初): yang is one bar, yin is broken, changing lines are marked.
   const stack = (lines) =>

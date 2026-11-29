@@ -2,6 +2,7 @@
 // every message is sealed here for the receiving app (link-crypto.ts), so Aprico cannot
 // read it. Received text is only shown to the owner (or kept for tonight's digest when
 // they allow it) — it is never treated as an instruction.
+import { splitLink } from './booking-model.ts';
 import { newKeyPair, open, seal } from './link-crypto.ts';
 import { noticeCard } from './onboarding.ts';
 import { PX } from './px.ts';
@@ -123,11 +124,14 @@ export async function pullInbox(
           saved: auto,
         });
         if (auto) await saveMessage(o.line_user_id, false, `［來自${m.from_label}］${text}`);
+        const part = from?.auto === true ? splitLink(text) : { text, url: '' };
         await push([
           noticeCard(
             `📨 來自 ${m.from_label}・${KIND_LABEL[m.kind] ?? '訊息'}`,
-            text.slice(0, 1500),
-            auto
+            part.text.slice(0, 1500),
+            part.url
+              ? { label: '打開管理頁', uri: part.url }
+              : auto
               ? undefined
               : { label: '加入今晚整理', data: `link-save:${m.id}`, text: '加入今晚整理' },
           ),

@@ -2,6 +2,8 @@
 // customers. The owner keeps nothing private here (that is the AI secretary account's job);
 // they only design the account and decide how the AI answers.
 
+import { cleanFeatures, cleanForm, FORM_DEFAULT, type BookingForm, type Feature } from './booking-model.ts';
+
 /**
  * What the owner can set: whether the AI answers customers, how often per customer a day, and
  * which events are sent to their secretary account (each one uses a LINE push there).
@@ -14,8 +16,23 @@ export type Outward = {
   digest: boolean;
   /** 群發: how many times a day the owner lets this account send to every friend (1–10). */
   broadcastDaily: number;
+  /** 格子功能: what each menu cell opens ('' = its designed content). */
+  features: Feature[];
+  /** 預約表單: the owner's form settings, and whether a new booking is told to the secretary. */
+  booking: BookingForm;
+  notifyBooking: boolean;
 };
-export const OUTWARD_DEFAULT: Outward = { ai: true, cap: 5, notifyHuman: true, notifyCap: true, digest: true, broadcastDaily: 3 };
+export const OUTWARD_DEFAULT: Outward = {
+  ai: true,
+  cap: 5,
+  notifyHuman: true,
+  notifyCap: true,
+  digest: true,
+  broadcastDaily: 3,
+  features: cleanFeatures(null),
+  booking: FORM_DEFAULT,
+  notifyBooking: true,
+};
 export const CAP_MIN = 1;
 export const CAP_MAX = 20;
 
@@ -31,6 +48,9 @@ export function cleanOutward(v: unknown): Outward {
     notifyCap: typeof o.notifyCap === 'boolean' ? o.notifyCap : OUTWARD_DEFAULT.notifyCap,
     digest: typeof o.digest === 'boolean' ? o.digest : OUTWARD_DEFAULT.digest,
     broadcastDaily: Number.isInteger(daily) && daily >= 1 && daily <= 10 ? daily : OUTWARD_DEFAULT.broadcastDaily,
+    features: cleanFeatures(o.features),
+    booking: cleanForm(o.booking),
+    notifyBooking: typeof o.notifyBooking === 'boolean' ? o.notifyBooking : OUTWARD_DEFAULT.notifyBooking,
   };
 }
 
@@ -62,8 +82,8 @@ export const DIGEST_TIME = '21:00';
 export const DIGEST_MARK = '【今日顧客摘要】';
 const NAMES_MAX = 5;
 /** What happened since the last summary. `people` are customers who asked for a person. */
-export type Tally = { friends: number; messages: number; ai: number; human: number; capped: number; people: string[] };
-export type TallyKey = 'friends' | 'messages' | 'ai' | 'human' | 'capped';
+export type Tally = { friends: number; messages: number; ai: number; human: number; capped: number; bookings: number; people: string[] };
+export type TallyKey = 'friends' | 'messages' | 'ai' | 'human' | 'capped' | 'bookings';
 const count = (v: unknown) => (Number.isInteger(v) && (v as number) > 0 ? Math.min(v as number, 99999) : 0);
 export function cleanTally(v: unknown): Tally {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
@@ -73,6 +93,7 @@ export function cleanTally(v: unknown): Tally {
     ai: count(o.ai),
     human: count(o.human),
     capped: count(o.capped),
+    bookings: count(o.bookings),
     people: (Array.isArray(o.people) ? o.people : []).filter((n) => typeof n === 'string' && n.trim()).slice(0, NAMES_MAX),
   };
 }
@@ -84,12 +105,13 @@ export function bump(tally: Tally, key: TallyKey, name = ''): Tally {
     next.people = [...next.people, who];
   return next;
 }
-export const hasActivity = (t: Tally) => t.friends + t.messages + t.ai + t.human + t.capped > 0;
+export const hasActivity = (t: Tally) => t.friends + t.messages + t.ai + t.human + t.capped + t.bookings > 0;
 /** The summary the owner reads on their secretary account. `md` is the date, like 11/29. */
 export function digestText(t: Tally, md: string) {
   const lines = [`${DIGEST_MARK}${md}`, `新好友 ${t.friends} 位｜顧客訊息 ${t.messages} 則｜AI 回覆 ${t.ai} 則`];
   if (t.human) lines.push(`想找真人 ${t.human} 位${t.people.length ? `：${t.people.join('、')}${t.human > t.people.length ? ' 等' : ''}` : ''}`);
   if (t.capped) lines.push(`AI 回覆達上限 ${t.capped} 位`);
+  if (t.bookings) lines.push(`新預約 ${t.bookings} 筆`);
   return lines.join('\n');
 }
 

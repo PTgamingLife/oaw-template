@@ -44,7 +44,12 @@ export async function feedView(h, show, call) {
     );
   const list = (items, empty) =>
     items.length
-      ? items.map((i) => h('article', { class: 'feed-item' }, h('time', {}, when(i.at)), h('p', {}, i.text)))
+      ? items.map((i) => {
+          // A notice may end with a link to the business account's manage page.
+          const [text, url] = i.text.split('\n🔗');
+          const link = /^https:\/\/liff\.line\.me\/[\w\-./?=&]+$/.test(url || '') ? h('a', { class: 'btn', href: url }, '打開管理頁') : null;
+          return h('article', { class: 'feed-item' }, h('time', {}, when(i.at)), h('p', {}, text), link);
+        })
       : [h('p', { class: 'muted' }, empty)];
   show(
     back,

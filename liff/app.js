@@ -280,7 +280,7 @@ async function main() {
   if (['orbs', 'outward'].includes(params.get('view'))) {
     if (!me.isOwner) return fail('只有這個帳號的管理者可以設定 AI 秘書。');
     // 領航者版 事業官方帳號: the owner manages the account here; the orbs live on the secretary.
-    if (me.outward || params.get('view') === 'outward') return (await import('./outward.js')).outwardView(h, show, call);
+    if (me.outward || params.get('view') === 'outward') return (await import('./outward.js')).outwardView(h, show, call, me);
     return (await import('./orbs.js')).orbsView(h, show, call);
   }
   if (params.get('view') === 'broadcast') {
@@ -331,6 +331,10 @@ async function main() {
   }
   const index = Number(params.get('cell'));
   const cell = params.has('cell') ? me.config.cells[index] : null;
+  // 格子功能 (事業官方帳號): this cell opens the booking form or 今日卜卦 instead of its content.
+  const feature = cell ? me.features?.[index] : '';
+  if (feature === 'booking') return (await import('./booking.js')).bookingView(h, show, call, me, profile);
+  if (feature === 'divine') return (await import('./divine.js')).divineView(h, show, call, false);
   if (cell?.content && cell.action === 'full')
     return show(h('h1', {}, cell.label), h('section', { class: 'card content' }, cell.content));
   show(h('h1', {}, me.config.oaName || '會員中心'), memberCard(me, profile), links(me.config));

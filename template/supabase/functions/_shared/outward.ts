@@ -71,7 +71,7 @@ export async function loadOutward(): Promise<Outward> {
 }
 
 /** Tell the owner on their secretary account, over the link between the two accounts. */
-async function notifySecretary(text: string) {
+export async function notifySecretary(text: string) {
   try {
     const link = (await listLinks()).find((l) => l.status === 'active');
     if (link) await sendLink(link.id, 'notices', text);
@@ -179,7 +179,7 @@ async function loadTally() {
   return cleanTally(data?.proposal);
 }
 /** Count one event for tonight's summary. Never fails the reply it is part of. */
-async function track(key: TallyKey, name = '') {
+export async function track(key: TallyKey, name = '') {
   try {
     const next = bump(await loadTally(), key, name);
     await db.from(T('pending')).upsert({ line_user_id: TALLY, proposal: next, created_at: new Date().toISOString() });
