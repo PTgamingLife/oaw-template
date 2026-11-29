@@ -83,6 +83,10 @@ async function view(orbs: Orb[]) {
     // 性格: the built-in text, and the owner's shared edit ('' = never edited, follows updates).
     persona: { default: DEFAULT_PERSONA, shared: await sharedPersona() },
     buttons: menuButtons(orbs),
+    // What every configured piece really does, written from its settings: { slot: { pieceId: text } }.
+    real: Object.fromEntries(
+      orbs.map((o) => [o.slot, Object.fromEntries(o.pieces.filter((p) => p.params).map((p) => [p.id, explainPiece(p, o)]))]),
+    ),
     groups: (await listGroups()).map((g, i) => ({ id: g.group_id, name: g.name || `群組 ${i + 1}` })),
   };
 }

@@ -178,3 +178,31 @@ export function planSheet(ui, o, plan, note, act) {
     true,
   );
 }
+
+/**
+ * 「會做」 for one piece: what its settings really do (from the server, not the wording).
+ * A piece that was just added or edited has no settings yet, so it says what to do next.
+ */
+export function realLine(h, p, real = {}) {
+  if (!p.text) return null;
+  const text = p.params ? real[p.id] : '';
+  return h('small', { class: 'real' }, text ? `會做：${text}` : '按右上角「確認」後，AI 會把這句話變成設定，這裡會顯示會做的事。');
+}
+
+/** What one orb does now, as a list: each piece with the sentence that describes it. */
+export function doesList(h, orb, real = {}) {
+  const rows = orb.pieces.map((p) => h('li', { class: p.params ? '' : 'todo' }, h('b', {}, TYPES[p.type][0]), p.text ? `：${p.text}` : '：還沒有設定內容', realLine(h, p, real)));
+  return rows.length ? h('ul', {}, rows) : h('p', {}, '還沒有拼圖。');
+}
+
+/** Home page: every lit orb with what it does, so the owner need not open each one. */
+export function doingCard(h, orbs, targetName, real) {
+  const lit = orbs.filter((o) => o.on && o.pieces.length);
+  if (!lit.length) return null;
+  return h(
+    'div',
+    { class: 'doing' },
+    h('p', { class: 'doing-title' }, '目前開啟的功能'),
+    lit.map((o) => h('div', { class: 'doing-orb' }, h('b', {}, `${o.name}・${targetName(o) || '未指定對話'}`), doesList(h, o, real?.[o.slot]))),
+  );
+}
