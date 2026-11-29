@@ -2,7 +2,7 @@
 // customers. The owner keeps nothing private here (that is the AI secretary account's job);
 // they only design the account and decide how the AI answers.
 
-import { cleanFeatures, cleanForm, FORM_DEFAULT, type BookingForm, type Feature } from './booking-model.ts';
+import { cleanFeatures, cleanForm, cleanGames, FORM_DEFAULT, type BookingForm, type Feature, type Game } from './booking-model.ts';
 
 /**
  * What the owner can set: whether the AI answers customers, how often per customer a day, and
@@ -21,6 +21,8 @@ export type Outward = {
   /** 預約表單: the owner's form settings, and whether a new booking is told to the secretary. */
   booking: BookingForm;
   notifyBooking: boolean;
+  /** 小遊戲: which of the hosted games the games cell lists. */
+  games: Game[];
 };
 export const OUTWARD_DEFAULT: Outward = {
   ai: true,
@@ -32,6 +34,7 @@ export const OUTWARD_DEFAULT: Outward = {
   features: cleanFeatures(null),
   booking: FORM_DEFAULT,
   notifyBooking: true,
+  games: cleanGames(null),
 };
 export const CAP_MIN = 1;
 export const CAP_MAX = 20;
@@ -50,6 +53,7 @@ export function cleanOutward(v: unknown): Outward {
     broadcastDaily: Number.isInteger(daily) && daily >= 1 && daily <= 10 ? daily : OUTWARD_DEFAULT.broadcastDaily,
     features: cleanFeatures(o.features),
     booking: cleanForm(o.booking),
+    games: cleanGames(o.games),
     notifyBooking: typeof o.notifyBooking === 'boolean' ? o.notifyBooking : OUTWARD_DEFAULT.notifyBooking,
   };
 }

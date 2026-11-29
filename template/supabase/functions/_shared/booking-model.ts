@@ -60,12 +60,24 @@ export function splitLink(text: string) {
 }
 
 /** 格子功能: what a menu cell opens instead of its designed content. */
-export const FEATURES = ['', 'booking', 'divine'] as const;
+export const FEATURES = ['', 'booking', 'divine', 'games'] as const;
 export type Feature = (typeof FEATURES)[number];
-export const FEATURE_NAME: Record<string, string> = { booking: '預約表單', divine: '今日卜卦' };
+export const FEATURE_NAME: Record<string, string> = { booking: '預約表單', divine: '今日卜卦', games: '小遊戲' };
 /** Eight slots, one per menu cell; unknown values become '' (the designed content). */
 export const cleanFeatures = (v: unknown): Feature[] =>
   Array.from({ length: 8 }, (_, i) => {
     const f = Array.isArray(v) ? v[i] : '';
     return (FEATURES as readonly string[]).includes(f) ? (f as Feature) : '';
   });
+
+/**
+ * 小遊戲: three games hosted on Aprico's own site (played on the customer's phone; scores stay
+ * there, nothing is sent anywhere and no prize is given). The owner picks which ones to show.
+ */
+export const GAMES = ['more-minesweeper', 'stair-kids-pro', 'cat-box'] as const;
+export type Game = (typeof GAMES)[number];
+/** The owner's choice, in the fixed order; never empty (nothing chosen means all three). */
+export function cleanGames(v: unknown): Game[] {
+  const picked = GAMES.filter((g) => Array.isArray(v) && v.includes(g));
+  return picked.length ? picked : [...GAMES];
+}

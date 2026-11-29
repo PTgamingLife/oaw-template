@@ -25,3 +25,8 @@ body.outward select { width: 100%; min-height: 44px; padding: 8px 12px; border: 
 body.outward .pos-q input.bad, body.outward input.bad { border-color: #e0667f; }
 body.outward .bk-note { white-space: pre-line; }
 body.outward .feed-item .btn { margin-top: 8px; }
+body.outward .game { display: flex; gap: 14px; align-items: center; padding: 14px; border-radius: 18px; background: #fff; box-shadow: 0 6px 16px rgba(88, 102, 214, 0.12); text-decoration: none; color: #2b2a4a; min-height: 72px; }
+body.outward .game + .game { margin-top: 12px; }
+body.outward .game span { font-size: 34px; }
+body.outward .game b { display: block; font-size: 17px; }
+body.outward .game small { color: #6b6a8c; }
