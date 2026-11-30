@@ -136,6 +136,51 @@ export function addGroupHelp(ui, basicId, refresh) {
 }
 
 /**
+ * 五步檢查表, shown after 確認: what the whole orb will do, step by step (written by the server from
+ * the settings), then questions about what looks missing. `act` = { start(), answer(hint, text),
+ * accept(suggestion) }. Nothing is lit until the owner presses the first button.
+ */
+export function stepsSheet(ui, cur, r, act) {
+  const { h, sheet } = ui;
+  const cannot = /做不到/.test(r.note || '');
+  const close = (el) => el.closest('.scrim')?.remove();
+  const steps = h(
+    'ol',
+    { class: 'steps5' },
+    (r.steps ?? []).map((s) => h('li', {}, h('b', {}, s.title), h('ul', {}, s.lines.map((l) => h('li', {}, l))))),
+  );
+  const asks = (r.hints ?? []).map((hint) => {
+    const input = h('input', { class: 'late', maxlength: '120', placeholder: hint.example, 'aria-label': hint.ask }); // not focused on open: the steps are read first
+    const go = h('button', { class: 'btn3d small', type: 'button' }, '補上');
+    go.addEventListener('click', () => input.value.trim() && (close(go), act.answer(hint, input.value.trim())));
+    return h('div', { class: 'hint' }, h('p', {}, hint.ask), h('div', { class: 'hint-row' }, input, go));
+  });
+  const ideas = (r.proposal?.suggest ?? []).map((sug) => {
+    const go = h('button', { class: 'btn3d small', type: 'button' }, '加上');
+    go.addEventListener('click', () => (close(go), act.accept(sug)));
+    return h('div', { class: 'hint' }, h('p', {}, `AI 建議加一片「${TYPES[sug.type][0]}」：${sug.text}`), h('div', { class: 'hint-row' }, go));
+  });
+  const more = asks.length + ideas.length;
+  sheet(
+    cannot ? '整理好了，但有做不到的部分' : '請確認這五步',
+    cannot ? null : '這是這顆光球會做的事，由設定直接整理出來。每一步都對了再啟動。',
+    [
+      [cur.on ? '都正確，更新光球' : '都正確，啟動光球', act.start],
+      ['再調整', null, 'ghost'],
+    ],
+    [
+      cannot ? h('div', { class: 'issue' }, r.note) : null,
+      steps,
+      !cannot && r.note ? h('p', { class: 'ai-note' }, r.note) : null,
+      more ? h('p', { class: 'hint-title' }, '要不要補上？（不補也可以啟動）') : null,
+      ...asks,
+      ...ideas,
+    ],
+    true,
+  );
+}
+
+/**
  * 模板: ready-made sets of pieces (from the server). Picking one replaces what is on the orb,
  * after asking when the orb is not empty. The pieces arrive with their settings, so no AI is used.
  */
