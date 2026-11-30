@@ -149,3 +149,20 @@ export const groupHelp = (wake: string) =>
   `・${wake} 行程：接下來 7 天的行程\n` +
   `・${wake} 記下：週六 10 點聚餐\n` +
   `・${wake} 加上任何問題`;
+
+/**
+ * 「@秘書 幫我整理一下」: LINE marks who was mentioned. When this account itself was mentioned in
+ * a group, the rest of the message (the mention taken out) is what was asked; null otherwise.
+ */
+export function mentionRest(event: any): string | null {
+  const text = typeof event?.message?.text === 'string' ? event.message.text : '';
+  const self = (event?.message?.mention?.mentionees ?? []).filter((m: any) => m?.isSelf === true && Number.isInteger(m.index) && Number.isInteger(m.length));
+  if (!self.length) return null;
+  let rest = text;
+  // From the back, so earlier positions stay valid.
+  for (const m of [...self].sort((a: any, b: any) => b.index - a.index)) rest = rest.slice(0, m.index) + rest.slice(m.index + m.length);
+  return rest.replace(/\s+/g, ' ').trim();
+}
+
+/** Words that ask for an event to be added, moved or cancelled (the owner's requests only). */
+export const looksLikeChange = (text: string) => /(改到|改成|改為|延到|延後|提前|取消|刪掉|刪除|移到|挪到|新增|加一個|加上|幫我加|幫我排|排一個|排個)/.test(text);

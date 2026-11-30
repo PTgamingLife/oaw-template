@@ -159,7 +159,7 @@ async function handle(event: any, line: ReturnType<typeof lineClient>) {
         return void (await reply(noticeCard('沒有送出', sendErrorText((e as Error).message))));
       }
     }
-    const study = ownerNow === userId ? await ownerPostback(data) : null;
+    const study = ownerNow === userId ? await ownerPostback(data, userId) : null;
     if (study) return void (await reply(...study));
     const announce = ownerNow === userId ? await announcePostback(data, userId) : null;
     if (announce) return void (await reply(announce));

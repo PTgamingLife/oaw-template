@@ -15,9 +15,10 @@ import { DIVINE_COMMAND } from './divine.ts';
 import { env } from './store.ts';
 import { reviewPostback, reviewText } from './review.ts';
 import { studyPostback } from './study.ts';
+import { changePostback } from './chat-change.ts';
 
-/** Owner buttons handled by the flows in this file's care: 學習 and 回顧. */
-export const ownerPostback = async (data: string) => (await studyPostback(data)) ?? (await reviewPostback(data));
+/** Owner buttons handled by the flows in this file's care: 學習, 回顧 and 白話改行程. */
+export const ownerPostback = async (data: string, owner = '') => (await studyPostback(data)) ?? (await reviewPostback(data)) ?? (await changePostback(data, owner));
 
 type Line = { reply: (token: string, m: unknown[]) => Promise<unknown>; push: (to: string, m: unknown[]) => Promise<unknown> };
 const WAIT = 'study:wait',

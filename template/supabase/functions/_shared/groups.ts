@@ -11,9 +11,12 @@ import {
   groupHelp,
   groupSendIntent,
   pickGroupMessage,
+  looksLikeChange,
+  mentionRest,
 } from './group-intent.ts';
 import { noticeCard, quotaCard } from './onboarding.ts';
 import { crossIntent, crossLines } from './cross-intent.ts';
+import { changeAsk } from './chat-change.ts';
 import {
   apricoKey,
   bindGroup,
@@ -156,7 +159,9 @@ export async function callWord(
   const groupId = sourceId;
   const userId: string = event.source.userId ?? '';
   const prefs = { wake, daily };
-  const cmd = groupCommand(event.message.text, wake);
+  // 「@秘書 …」 in a group counts as the call word followed by the rest of the message.
+  const at = mentionRest(event);
+  const cmd = groupCommand(event.message.text, wake) ?? (at === null ? null : groupCommand(`${wake} ${at}`, wake));
   if (!cmd) return false;
   await runCall(cmd, event, line, owner, groupId, userId, prefs, focus, style);
   return true;
@@ -197,6 +202,9 @@ async function runCall(
   const reply = (...m: unknown[]) => line.reply(event.replyToken, m);
   const title = `🤖 ${prefs.wake}`;
   if (cmd.kind === 'help') return void (await reply(noticeCard(title, groupHelp(prefs.wake))));
+  // The owner asking for an event to be added, moved or cancelled: proposed first, changed on 確認修改.
+  if (cmd.kind === 'ask' && userId && userId === owner && looksLikeChange(cmd.text))
+    return changeAsk(cmd.text, reply, owner, groupId, String(event.webhookEventId ?? `c${Date.now()}`));
   if (cmd.kind === 'events') {
     const events = await upcomingEvents(groupId);
     return void (await reply(
