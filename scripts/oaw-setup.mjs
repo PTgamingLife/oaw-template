@@ -96,6 +96,9 @@ export function render(px, out = 'build') {
   cpSync('template/supabase/functions/oaw-digest', `${fn}/${px}-digest`, { recursive: true });
   cpSync('template/supabase/functions/oaw-health', `${fn}/${px}-health`, { recursive: true });
   writeFileSync(`${fn}/_shared/px.ts`, `export const PX = '${px}';\n`);
+  // The functions know which release they are, so the secretary can say when a newer one is out.
+  const version = String(JSON.parse(readFileSync('liff/version.json', 'utf8')).version ?? '');
+  writeFileSync(`${fn}/_shared/version.ts`, `export const VERSION = '${/^[0-9.]{8,20}$/.test(version) ? version : ''}';\n`);
   writeFileSync(`${out}/supabase/config.toml`, `project_id = "${px}-oa"\n`);
   return readFileSync('template/supabase/schema.sql', 'utf8').replaceAll('__px__', px);
 }

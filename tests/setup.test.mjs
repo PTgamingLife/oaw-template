@@ -136,3 +136,22 @@ test('supabase preflight: use, restore, create, share, or say why not', async ()
   t = run({ 'GET /v1/organizations': Error('api.supabase.com/v1/organizations → HTTP 401：Unauthorized') });
   await assert.rejects(t.go(), /Supabase Token 不能用（HTTP 401：Unauthorized）/);
 });
+
+test('a new release is announced once, with its notes; the built functions know their version', async () => {
+  // update-notice.ts imports the database client, so its pure parts are checked on a copy.
+  const src = readFileSync('template/supabase/functions/_shared/update-notice.ts', 'utf8');
+  const body = src.slice(src.indexOf('const SHAPE'), src.indexOf('/** The card for one release'));
+  const newer = new Function(`${body.replace('export function newer(latest: string, mine: string)', 'function newer(latest, mine)')}; return newer;`)();
+  assert.equal(newer('2026.12.26', '2026.12.25'), true);
+  assert.equal(newer('2026.12.25.10', '2026.12.25.9'), true); // by number, not by text
+  assert.equal(newer('2026.12.25.1', '2026.12.25'), true);
+  assert.equal(newer('2026.12.25', '2026.12.25'), false);
+  assert.equal(newer('2026.12.24', '2026.12.25'), false);
+  assert.equal(newer('2026.12.26', ''), false); // an app that does not know its version stays quiet
+  assert.equal(newer('latest', '2026.12.25'), false);
+  process.env.OAW_PX = 'vt';
+  render('vt', 'build-vtest');
+  const shipped = JSON.parse(readFileSync('liff/version.json', 'utf8')).version;
+  assert.equal(readFileSync('build-vtest/supabase/functions/_shared/version.ts', 'utf8'), `export const VERSION = '${shipped}';\n`);
+  rmSync('build-vtest', { recursive: true, force: true });
+});

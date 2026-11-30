@@ -16,6 +16,7 @@ import { organiseHold, runMorning, runNight } from '../_shared/daily.ts';
 import { outwardDigest } from '../_shared/outward.ts';
 import { orbClaims, orbFor, pieceOf } from '../_shared/orb-logic.ts';
 import { runJob } from '../_shared/orb-run.ts';
+import { updateNotice } from '../_shared/update-notice.ts';
 import {
   apricoKey,
   db,
@@ -122,6 +123,8 @@ Deno.serve(async (req) => {
   if (job === 'digest') {
     // An app updated from an older version gets its 每日關心 jobs registered here, once a day.
     if (tick && (await onceToday('cron-sync'))) await syncCron(await loadOrbs()).catch(() => false);
+    // A new release: tell the owner once (the card opens the update page; nothing updates by itself).
+    await updateNotice(owner, line).catch(() => 'failed');
     const hold = await organiseHold().catch(() => '');
     return json(hold ? { skipped: hold } : await organise(owner, line));
   }
