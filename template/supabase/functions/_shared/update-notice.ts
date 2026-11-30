@@ -2,8 +2,10 @@
 // update is waiting and what is in it. It never updates anything by itself; the card only
 // opens Aprico's update page, where the owner decides.
 import { noticeCard } from './onboarding.ts';
+import { loadOrbs } from './orbs.ts';
 import { apricoStatus } from './outward.ts';
-import { db, T } from './store.ts';
+import { affected, cleanImpacts, impactLines, impactReport, type Affected } from './update-impact.ts';
+import { apricoKey, db, env, T } from './store.ts';
 import { VERSION } from './version.ts';
 
 const SHAPE = /^\d{4}\.\d{2}\.\d{2}(\.\d+)?$/;
@@ -20,16 +22,30 @@ export function newer(latest: string, mine: string) {
 }
 
 /** The card for one release; `notes` come from Aprico (plain sentences, shown as they are). */
-export function updateCard(latest: string, notes: unknown) {
+export function updateCard(latest: string, notes: unknown, touched: string[] = []) {
   const lines = (Array.isArray(notes) ? notes : [])
     .filter((n) => typeof n === 'string' && n.trim())
     .slice(0, 5)
     .map((n) => `・${String(n).trim().slice(0, 80)}`);
   return noticeCard(
     `✨ 有新版本 ${latest}`,
-    `${lines.length ? `這次更新：\n${lines.join('\n')}\n\n` : ''}更新不會動到你的設定和資料，大約 3 分鐘。`,
+    `${lines.length ? `這次更新：\n${lines.join('\n')}\n\n` : ''}${
+      touched.length ? `和你目前的設定有關：\n${touched.join('\n')}\n\n` : ''
+    }更新不會刪掉你的光球和拼圖設定，大約 3 分鐘。`.slice(0, 1900),
     { label: '前往更新', uri: UPDATE_URL },
   );
+}
+
+async function tellAprico(version: string, list: Affected[]) {
+  const base = env('APRICO_URL'),
+    key = await apricoKey();
+  if (!base || !key) return;
+  await fetch(`${base}/impact`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ version, from: VERSION, items: impactReport(list) }),
+    signal: AbortSignal.timeout(8000),
+  });
 }
 
 type Line = { push: (to: string, messages: unknown[]) => Promise<unknown> };
@@ -39,10 +55,14 @@ export async function updateNotice(owner: string, line: Line) {
   const status = await apricoStatus();
   const latest = typeof status?.latest === 'string' ? status.latest : '';
   if (!newer(latest, VERSION)) return 'current';
+  // What this release touches in this owner's own orbs (fixed rules, no AI). Aprico keeps the
+  // answer so its update page can warn before updating; it holds no words the owner wrote.
+  const list: Affected[] = affected(cleanImpacts(status.latestImpacts), await loadOrbs().catch(() => []));
+  await tellAprico(latest, list).catch(() => {});
   const key = 'notice:update';
   const { data } = await db.from(T('pending')).select('proposal').eq('line_user_id', key).maybeSingle();
   if (data?.proposal?.version === latest) return 'told';
-  await line.push(owner, [updateCard(latest, status.latestNotes)]);
+  await line.push(owner, [updateCard(latest, status.latestNotes, impactLines(list))]);
   await db.from(T('pending')).upsert({ line_user_id: key, proposal: { version: latest }, created_at: new Date().toISOString() });
   return 'sent';
 }

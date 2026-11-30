@@ -361,3 +361,27 @@ test('the nightly organise run starts when the owner says; the earliest lit orb 
   const { explainPiece } = await import('../template/supabase/functions/_shared/orb-model.ts');
   assert.match(explainPiece(orbs[0].pieces[0], orbs[0]), /^每晚 23:00整理成/);
 });
+
+test('update impact: a release names what it touches; only this owner\'s orbs and pieces are listed', async () => {
+  const { cleanImpacts, affected, impactLines, impactReport } = await import('../template/supabase/functions/_shared/update-impact.ts');
+  const impacts = cleanImpacts([
+    { id: 'merge-record-organize', effect: 'convert', text: '「記錄」和「整理分類」會合併成「記錄整理」，功能不變', match: { allPieces: ['record', 'organize'] } },
+    { id: 'keep-15-days', effect: 'change', text: '原始對話改成保留 15 天（原本 30 天）', match: { everyone: true } },
+    { id: 'stats-new-layout', effect: 'change', text: '統計頁版型調整', match: { anyPiece: ['stats'] } },
+    { id: 'x', effect: 'convert', text: 'bad id', match: { everyone: true } },
+    { id: 'no-match', effect: 'convert', text: 'nothing to match', match: {} },
+    { id: 'bad-effect', effect: 'delete', text: 'x', match: { everyone: true } },
+  ]);
+  assert.deepEqual(impacts.map((i: any) => i.id), ['merge-record-organize', 'keep-15-days', 'stats-new-layout']);
+  const list = affected(impacts, defaultOrbs()); // orb 1 records and organises; no stats anywhere
+  assert.deepEqual(list.map((a: any) => a.id), ['merge-record-organize', 'keep-15-days']);
+  assert.deepEqual(list[0].where, [{ slot: 1, name: '光球 1', pieces: ['紀錄', '整理'] }]);
+  assert.deepEqual(list[1].where, []);
+  assert.deepEqual(impactLines(list), [
+    '🔁 「記錄」和「整理分類」會合併成「記錄整理」，功能不變（你的光球 1的「紀錄、整理」）',
+    '⚠️ 原始對話改成保留 15 天（原本 30 天）',
+  ]);
+  // The report carries types and slot names only, never what the owner wrote on a piece.
+  assert.ok(!JSON.stringify(impactReport(list)).includes('記下跟行程有關的內容'));
+  assert.deepEqual(affected(impacts, []).map((a: any) => a.id), ['keep-15-days']);
+});
