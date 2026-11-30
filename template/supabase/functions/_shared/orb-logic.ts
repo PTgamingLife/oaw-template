@@ -56,7 +56,7 @@ export const organizeTime = (orbs: Orb[]) =>
   orbs
     .filter((o) => o.on)
     .flatMap((o) => o.pieces)
-    .filter((p) => p.type === 'organize' && p.params?.time)
+    .filter((p) => p.type === 'record' && p.params?.time)
     .map((p) => String(p.params!.time))
     .sort()[0] ?? '';
 

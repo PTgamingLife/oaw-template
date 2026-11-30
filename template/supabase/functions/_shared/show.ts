@@ -5,6 +5,7 @@ import { pieceOf } from './orb-logic.ts';
 import { FACE_NAME, type Orb } from './orb-model.ts';
 import { tallyData } from './orb-run.ts';
 import { countToday, db, T } from './store.ts';
+import { dailyCap } from './caps.ts';
 
 type Line = Parameters<typeof tallyData>[2];
 const taipei = (ms = Date.now()) => new Date(ms + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -80,7 +81,7 @@ export async function showData(orb: Orb, owner: string, line: Line, body: any, r
   let tally = null,
     tallyNote = '';
   if (piece && body.count === true) {
-    if ((await countToday(`tally:${source}`, 20)) < 0) tallyNote = '今天統計的次數已達上限，明天再試。';
+    if ((await countToday(`tally:${source}`, await dailyCap(20))) < 0) tallyNote = '今天統計的次數已達上限，明天再試。';
     else {
       const d = await tallyData(piece, source, line, requestId);
       if (d === 'quota') tallyNote = '本月 AI 額度已用完，暫時無法統計。';

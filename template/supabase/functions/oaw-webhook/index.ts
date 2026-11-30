@@ -174,7 +174,7 @@ async function handle(event: any, line: ReturnType<typeof lineClient>) {
       return void (await reply(
         noticeCard(
           ok ? '📝 已加入今晚整理' : '找不到這則訊息',
-          ok ? '晚上會和其他紀錄一起整理。' : '可能已超過 30 天。',
+          ok ? '晚上會和其他紀錄一起整理。' : '可能已超過 15 天。',
         ),
       ));
     }

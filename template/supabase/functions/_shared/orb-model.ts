@@ -3,11 +3,12 @@
 // words; Aprico's AI turns the words into `params` (never code). This file is pure: shapes,
 // validation, the default orb, local checks and the menu buttons. Testable with Node.
 
-export const PIECE_TYPES = ['record', 'organize', 'command', 'push', 'stats', 'announce', 'answer', 'study', 'divine'] as const;
+// 'record' is 「記錄整理」: what to keep and how the nightly run files it. Until 2026.12.29 these
+// were two pieces (record + organize); mergeOrganize() folds saved ones together.
+export const PIECE_TYPES = ['record', 'command', 'push', 'stats', 'announce', 'answer', 'study', 'divine'] as const;
 export type PieceType = (typeof PIECE_TYPES)[number];
 export const PIECE_NAME: Record<PieceType, string> = {
-  record: '紀錄',
-  organize: '整理',
+  record: '記錄整理',
   command: '指令',
   push: '定時提醒',
   stats: '統計',
@@ -68,12 +69,10 @@ export function cleanParams(type: PieceType, p: any): Record<string, unknown> | 
   if (!p || typeof p !== 'object') return null;
   switch (type) {
     case 'record':
-      return { topic: str(p.topic, 60) }; // '' = keep everything
-    case 'organize':
-      // how: the owner's wish for sorting, passed to the nightly run (it still files things
-      // as events, expenses, todos and life notes).
+      // topic: what to keep ('' = everything). how: the owner's wish for sorting, passed to
+      // the nightly run (it still files things as events, expenses, todos and life notes).
       // time: when the nightly run starts ('' = the usual time, just before 21:00).
-      return { as: pick(p.as, VIEWS, 'summary'), how: str(p.how, 80), time: hhmm(p.time) };
+      return { topic: str(p.topic, 60), as: pick(p.as, VIEWS, 'summary'), how: str(p.how, 80), time: hhmm(p.time) };
     case 'command': {
       // The owner's cue: the word alone shows this orb's page; the word followed by a
       // request hands that request to the AI.
@@ -142,6 +141,28 @@ function upgradePiece(p: any) {
   return p;
 }
 
+/**
+ * 記錄 and 整理分類 became one piece. A saved 整理 piece is folded into the orb's 記錄 piece: its
+ * sorting wish and time move over, the words are joined, and its links move to the 記錄 piece.
+ * An orb that only had 整理 keeps it as a 記錄整理 piece that keeps everything.
+ */
+export function mergeOrganize(raw: any[], rawLinks: any[]): { pieces: any[]; links: any[] } {
+  const org = raw.filter((p) => p?.type === 'organize');
+  if (!org.length) return { pieces: raw, links: rawLinks };
+  const o = org[0];
+  const sort = { as: o.params?.as, how: o.params?.how, time: o.params?.time };
+  let rec = raw.find((p) => p?.type === 'record');
+  const join = (a: unknown, b: unknown) => [a, b].map((t) => (typeof t === 'string' ? t.trim() : '')).filter(Boolean).join('；').slice(0, 200);
+  if (rec) rec = { ...rec, text: join(rec.text, o.text), params: rec.params ? { ...rec.params, ...(o.params ? sort : {}) } : null };
+  else rec = { ...o, type: 'record', params: o.params ? { topic: '', ...sort } : null };
+  const gone = new Set(org.map((p) => p.id));
+  const to = (id: unknown) => (gone.has(id as number) ? rec.id : id);
+  return {
+    pieces: raw.filter((p) => p?.type !== 'organize' || p === o).map((p) => (p === o || p?.id === rec.id ? rec : p)).filter((p, i, all) => all.indexOf(p) === i),
+    links: (Array.isArray(rawLinks) ? rawLinks : []).map((l) => (Array.isArray(l) ? [to(l[0]), to(l[1])] : l)),
+  };
+}
+
 /** Validate an orb coming from the page or the database. Throws `orb_invalid`. */
 export function cleanOrb(v: any, slot: number, groups: string[]): Orb {
   if (!v || typeof v !== 'object') throw Error('orb_invalid');
@@ -151,7 +172,8 @@ export function cleanOrb(v: any, slot: number, groups: string[]): Orb {
     .filter((t) => t === 'me' || groups.includes(t))
     .slice(0, 8);
   const seen = new Set<number>();
-  const pieces: Piece[] = (Array.isArray(v.pieces) ? v.pieces : []).slice(0, 12).flatMap((raw: any) => {
+  const merged = mergeOrganize((Array.isArray(v.pieces) ? v.pieces : []).slice(0, 12), v.links);
+  const pieces: Piece[] = merged.pieces.flatMap((raw: any) => {
     const p = upgradePiece(raw);
     if (!PIECE_TYPES.includes(p?.type) || !Number.isInteger(p?.id) || p.id < 1 || seen.has(p.id))
       return [];
@@ -169,13 +191,13 @@ export function cleanOrb(v: any, slot: number, groups: string[]): Orb {
   });
   if (pieces.filter((p) => p.type === 'command').length > 1) throw Error('orb_one_command');
   const links: [number, number][] = [];
-  for (const l of Array.isArray(v.links) ? v.links : []) {
+  for (const l of Array.isArray(merged.links) ? merged.links : []) {
     const [a, b] = Array.isArray(l) ? l : [];
     if (a !== b && seen.has(a) && seen.has(b) && !links.some(([c, d]) => (c === a && d === b) || (c === b && d === a)))
       links.push([a, b]);
   }
   // Orbs saved before 顯示介面 existed: the default orb was a calendar.
-  const face = v.face === undefined && pieces.some((p) => p.type === 'organize' && p.params?.as === 'calendar')
+  const face = v.face === undefined && pieces.some((p) => p.type === 'record' && p.params?.as === 'calendar')
     ? 'calendar'
     : cleanFace(v.face);
   return {
@@ -251,15 +273,13 @@ export function defaultOrbs(): Orb[] {
       template: 'month',
       persona: '',
       pieces: [
-        P(1, 'record', '記下跟行程有關的內容', 0.2, 0.2, { topic: '行程' }),
-        P(2, 'organize', '做成行事曆放在介面', 0.68, 0.2, { as: 'calendar' }),
+        P(1, 'record', '記下跟行程有關的內容，做成行事曆放在介面', 0.44, 0.2, { topic: '行程', as: 'calendar', how: '', time: '' }),
         P(3, 'command', '輸入「行事曆」就跳出行事曆', 0.44, 0.5, { word: '行事曆', show: 'calendar' }),
         P(4, 'push', '每天 21:00 推播行事曆', 0.2, 0.8, { time: '21:00', show: 'calendar', day: '' }),
         P(5, 'push', '早上 07:00 提醒當日行程', 0.7, 0.8, { time: '07:00', show: 'calendar', day: 'today' }),
       ],
       links: [
-        [1, 2],
-        [2, 3],
+        [1, 3],
         [3, 4],
         [4, 5],
       ],
@@ -278,9 +298,7 @@ export function explainPiece(p: Piece, orb: Pick<Orb, 'target' | 'face'>): strin
   if (!p.params) return '還沒有設定完成。';
   switch (p.type) {
     case 'record':
-      return v.topic ? `只記下和「${v.topic}」有關的內容。` : '記下這個對話裡的所有文字訊息。';
-    case 'organize':
-      return `每晚 ${v.time || '9 點'}整理成行程、記帳、待辦、生活四類${v.how ? `，並參考你的分類方式「${v.how}」` : ''}。`;
+      return `${v.topic ? `只記下和「${v.topic}」有關的內容` : '記下這個對話裡的所有文字訊息'}，每晚 ${v.time || '9 點'}整理成行程、記帳、待辦、生活四類${v.how ? `，並參考你的分類方式「${v.how}」` : ''}。`;
     case 'command':
       return `只說「${v.word}」會顯示這顆光球的介面；「${v.word}」後面接問題，AI 會回答（還不能代你新增或修改資料）。`;
     case 'push':
@@ -325,9 +343,9 @@ export function localIssues(orb: Orb, others: Orb[]): Issue[] {
     if (!p.text) out.push({ piece: p.id, code: 'no_text', text: `「${PIECE_NAME[p.type]}」還沒有設定內容。你想讓它做什麼？` });
   // A 定時提醒 that sends a fixed sentence reads no records, so it needs no source. Until the
   // AI has read a new reminder's words nobody knows which kind it is; it is checked again after.
-  const needs = orb.pieces.some((p) => p.type === 'organize' || (p.type === 'push' && p.params && !p.params.say));
+  const needs = orb.pieces.some((p) => p.type === 'push' && p.params && !p.params.say);
   if (needs && !orb.pieces.some((p) => p.type === 'record' || p.type === 'stats'))
-    out.push({ piece: null, code: 'no_source', text: '整理和定時提醒都需要資料來源，但這裡沒有「紀錄」拼圖。' });
+    out.push({ piece: null, code: 'no_source', text: '傳記錄內容的定時提醒需要資料來源，但這裡沒有「記錄整理」拼圖。' });
   // A piece that fits none of the chosen conversations would never run.
   if (orb.targets.length && !hasGroup(orb) && orb.pieces.some((p) => GROUP_ONLY.includes(p.type)))
     out.push({ piece: null, code: 'group_only', text: '「公告」和「統計」只在群組運作，請在對話對象加上一個群組。' });
