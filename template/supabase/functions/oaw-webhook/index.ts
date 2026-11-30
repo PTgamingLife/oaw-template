@@ -71,7 +71,7 @@ async function aprico(route: '' | 'design' | 'settings' | 'unlock', body: unknow
 }
 
 const lineToken = () => statelessToken(env('LINE_MSG_ID'), env('LINE_MSG_SECRET'));
-const RECORDED = '今晚會幫你整理成行程、帳務和待辦。';
+const RECORDED = '今晚會幫你整理成行程、帳務和待辦。想現在就整理，回我「整理」。';
 
 /**
  * Groups: the owner says 綁定群組 once; after that every text line is kept for the nightly

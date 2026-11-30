@@ -188,6 +188,13 @@ export async function orbText(
     await tally();
     return true;
   }
+  // In the owner's own chat 「整理」 alone, or with a 指令 word in either order (整理 行事曆), organises
+  // right away: nobody should have to wait for tonight, or remember which word comes first.
+  const word = cues.map((x) => String(x.c.params!.word)).find((w) => text.replace(/\s+/g, '') === `整理${w}`) ?? (text === '整理' ? String(cues[0]?.c.params!.word ?? '秘書') : '');
+  if (word && sourceId === owner && userId === owner) {
+    const now = { ...event, message: { ...event.message, text: `${word} 整理` } };
+    if (await callWord(now, line, owner, sourceId, word, await dailyCap(30), focus, style)) return true;
+  }
   // The cap is only looked up when a cue was really said (it asks Aprico which plan this is).
   const said = text.replace(/^[@＠]/, '');
   // 「@秘書 …」 reaches the first 指令 as if its word had been said.
