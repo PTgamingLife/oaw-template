@@ -18,9 +18,10 @@ import { reviewPostback, reviewText } from './review.ts';
 import { studyPostback } from './study.ts';
 import { changePostback } from './chat-change.ts';
 import { memoryPostback, memoryText } from './memory.ts';
+import { photoAsk, photoPostback } from './photo.ts';
 
 /** Owner buttons handled by the flows in this file's care: 學習, 回顧 and 白話改行程. */
-export const ownerPostback = async (data: string, owner = '') => (await studyPostback(data)) ?? (await reviewPostback(data)) ?? (await memoryPostback(data)) ?? (await changePostback(data, owner));
+export const ownerPostback = async (data: string, owner = '') => (await studyPostback(data)) ?? (await reviewPostback(data)) ?? (await memoryPostback(data)) ?? (await photoPostback(data, owner)) ?? (await changePostback(data, owner));
 
 type Line = { reply: (token: string, m: unknown[]) => Promise<unknown>; push: (to: string, m: unknown[]) => Promise<unknown> };
 const WAIT = 'study:wait',
@@ -67,6 +68,7 @@ async function studyFile(message: any, token: string) {
 
 /** A file from the owner. */
 export async function ownerFile(message: any, token: string) {
+  if (message?.type === 'image') return photoAsk(message); // 讀圖: asks before reading
   if (await fitWaiting()) return fitFile(message, token);
   if (await get(WAIT, 30)) return studyFile(message, token);
   await put(LAST, { id: message.id, fileName: String(message.fileName ?? ''), fileSize: Number(message.fileSize) || 0, type: 'file' });

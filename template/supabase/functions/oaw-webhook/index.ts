@@ -187,7 +187,7 @@ async function handle(event: any, line: ReturnType<typeof lineClient>) {
     return;
   }
   // Files from the owner: study material (學習資料) or exported chats (適合功能); see files.ts.
-  if (event.type === 'message' && event.message?.type === 'file') {
+  if (event.type === 'message' && ['file', 'image'].includes(event.message?.type)) {
     if ((await ownerId()) !== userId) return;
     const card = await ownerFile(event.message, await lineToken());
     return void (card && (await reply(card)));
