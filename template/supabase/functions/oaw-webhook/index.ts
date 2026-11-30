@@ -71,7 +71,7 @@ async function aprico(route: '' | 'design' | 'settings' | 'unlock', body: unknow
 }
 
 const lineToken = () => statelessToken(env('LINE_MSG_ID'), env('LINE_MSG_SECRET'));
-const RECORDED = '今晚會幫你整理成行程、帳務和待辦。';
+const RECORDED = '今晚會幫你整理成行程、帳務和待辦。想現在就整理，回我「整理」。';
 
 /**
  * Groups: the owner says 綁定群組 once; after that every text line is kept for the nightly
@@ -159,7 +159,7 @@ async function handle(event: any, line: ReturnType<typeof lineClient>) {
         return void (await reply(noticeCard('沒有送出', sendErrorText((e as Error).message))));
       }
     }
-    const study = ownerNow === userId ? await ownerPostback(data) : null;
+    const study = ownerNow === userId ? await ownerPostback(data, userId) : null;
     if (study) return void (await reply(...study));
     const announce = ownerNow === userId ? await announcePostback(data, userId) : null;
     if (announce) return void (await reply(announce));

@@ -3,11 +3,9 @@
 // pieces to the AI, which asks back about anything missing; only a complete orb can be lit.
 import { securityMessage } from './security.js';
 import { fourthOrb } from './outward-orb.js';
+import { pico } from './pico.js';
 import { adjustSheet, doesList, doingCard, faceLabel, realLine, hold, planSheet, stepsSheet, targetPicker, tray as trayView, TYPES } from './orb-extra.js';
 
-const MOODS = ['m-hop', 'm-tilt', 'm-spin', 'm-pop', 'm-proud', 'm-shy', 'm-sleep', 'm-step'];
-// Moods that already have a generated expression clip (the rest are added as they are made).
-const CLIPS = { 'm-hop': { src: 'assets/moods/happy.webp', ms: 4050 } };
 const errorText = (code) =>
   ({
     pin_cancelled: '',
@@ -40,7 +38,7 @@ export async function orbsView(h, show, call) {
     pop = null,
     dirty = false,
     base = '',
-    moodTimer = 0;
+    mascot = null;
   const targets = () => [{ id: 'me', name: '個人對話（我和秘書）' }, ...state.groups.map((g) => ({ id: g.id, name: `群組：${g.name}` }))];
   // Every conversation an orb serves, as short names.
   const where = (o) => (o.targets ?? [o.target]).map((id) => targets().find((t) => t.id === id)?.name.replace(/^群組：|（.*$/g, '')).filter(Boolean).join('、');
@@ -149,7 +147,6 @@ export async function orbsView(h, show, call) {
 
   /* ---------- home ---------- */
   function home() {
-    clearInterval(moodTimer);
     cur = null;
     const orbBox = h('div', { class: 'orbs' });
     state.orbs
@@ -165,33 +162,13 @@ export async function orbsView(h, show, call) {
         b.addEventListener('click', () => !held() && board(o));
         orbBox.append(b);
       });
-    const img = h('img', { alt: 'AI 秘書', src: 'assets/secretary.png' });
-    // Expression clips (transparent animated WebP) play over the still picture; moods that
-    // have no clip yet use a small CSS move instead.
-    const clip = h('img', { class: 'clip', alt: '', hidden: '' });
-    let clipTimer = 0;
-    const mood = () => {
-      const pick = MOODS[Math.floor(Math.random() * MOODS.length)];
-      clearTimeout(clipTimer);
-      img.className = '';
-      if (CLIPS[pick] && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        clip.src = ''; // setting the source again restarts the animation from its first frame
-        clip.src = CLIPS[pick].src;
-        clip.hidden = false;
-        img.style.visibility = 'hidden';
-        clipTimer = setTimeout(() => {
-          clip.hidden = true;
-          img.style.visibility = '';
-        }, CLIPS[pick].ms);
-        return;
-      }
-      clip.hidden = true;
-      img.style.visibility = '';
-      void img.offsetWidth;
-      img.className = pick;
-    };
-    moodTimer = setInterval(mood, 4200);
-    img.addEventListener('click', mood);
+    // 煩惱獸 皮可: grows with use; a tap feeds it or makes it grow (pico.js).
+    mascot?.stop();
+    mascot = pico(ui, state.pico, async (action, extra) => {
+      const r = await call(action, extra);
+      state = { ...state, ...r };
+      return r;
+    });
     const menuBtn = h('button', { class: 'btn3d ghost small', type: 'button' }, '更新 LINE 選單介面');
     menuBtn.addEventListener('click', () => publishMenu(false));
     const more = h('a', { class: 'btn3d ghost small', href: '?view=secretary' }, '更多設定');
@@ -202,7 +179,7 @@ export async function orbsView(h, show, call) {
         { class: 'view' },
         h('h1', {}, '我的 AI 秘書'),
         h('p', { class: 'sub' }, '點光球設定功能，長按可以用說的調整，或開啟、關閉。'),
-        h('div', { class: 'sky' }, orbBox, h('div', { class: 'mascot' }, img, clip)),
+        h('div', { class: 'sky' }, orbBox, mascot.el),
         doingCard(h, state.orbs, where, state.real),
         h(
           'div',
@@ -262,7 +239,7 @@ export async function orbsView(h, show, call) {
 
   /* ---------- board ---------- */
   function board(o) {
-    clearInterval(moodTimer);
+    mascot?.stop();
     // A draft only comes back onto the orb it was made from (nothing changed on the server since).
     base = JSON.stringify(o);
     const kept = draft(o.slot)?.base === base ? draft(o.slot).orb : null;

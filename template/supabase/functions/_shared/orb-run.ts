@@ -2,6 +2,7 @@
 // of 回答, what gets recorded, and the timed jobs (定時推播 / 提醒 / 統計截止). Pieces are fixed
 // building blocks with validated params — nothing the owner or a member types is executed.
 import { answerAll, callWord, eventLine, upcomingEvents } from './groups.ts';
+import { mentionRest } from './group-intent.ts';
 import { orbFor, parseJob, pieceOf, pushTwin, tallyText, tallyTotals, windowStart } from './orb-logic.ts';
 import { FACE_NAME, type Orb, type Piece } from './orb-model.ts';
 import { personaFor } from './persona.ts';
@@ -187,13 +188,24 @@ export async function orbText(
     await tally();
     return true;
   }
+  // In the owner's own chat 「整理」 alone, or with a 指令 word in either order (整理 行事曆), organises
+  // right away: nobody should have to wait for tonight, or remember which word comes first.
+  const word = cues.map((x) => String(x.c.params!.word)).find((w) => text.replace(/\s+/g, '') === `整理${w}`) ?? (text === '整理' ? String(cues[0]?.c.params!.word ?? '秘書') : '');
+  if (word && sourceId === owner && userId === owner) {
+    const now = { ...event, message: { ...event.message, text: `${word} 整理` } };
+    if (await callWord(now, line, owner, sourceId, word, await dailyCap(30), focus, style)) return true;
+  }
   // The cap is only looked up when a cue was really said (it asks Aprico which plan this is).
   const said = text.replace(/^[@＠]/, '');
+  // 「@秘書 …」 reaches the first 指令 as if its word had been said.
+  const at = mentionRest(event) !== null;
   for (const { c } of cues)
-    if (said.startsWith(String(c.params!.word)) && (await callWord(event, line, owner, sourceId, String(c.params!.word), await dailyCap(30), focus, style))) {
+    if ((at || said.startsWith(String(c.params!.word))) && (await callWord(event, line, owner, sourceId, String(c.params!.word), await dailyCap(30), focus, style))) {
       await bump(K.cue(orb.slot));
       return true;
     }
+  // An orb without a 指令 piece still answers when the account itself is mentioned.
+  if (at && !cues.length && (await callWord(event, line, owner, sourceId, '秘書', await dailyCap(30), focus, style))) return true;
   // 回答: every message gets a reply (short unless a question was asked). Capped per day.
   if (answer) {
     // Keep the line first (also in the 1:1 chat, whose usual save is skipped once we answer).

@@ -23,6 +23,7 @@ import { cronAt, cronJobs, organizeTime } from './orb-logic.ts';
 import { orbHints, orbSteps } from './orb-steps.ts';
 import { cleanReview } from './review-model.ts';
 import { DEFAULT_PERSONA } from './persona.ts';
+import { picoAction, picoState } from './pico.ts';
 import { VERSION } from './version.ts';
 import { templateList, templateOrb } from './orb-templates.ts';
 import { PX } from './px.ts';
@@ -105,6 +106,8 @@ async function view(orbs: Orb[]) {
     persona: { default: DEFAULT_PERSONA, shared: await sharedPersona() },
     buttons: menuButtons(orbs),
     templates: templateList(),
+    // 煩惱獸 皮可: how grown it is and what food is waiting (no numbers reach the page's bar).
+    pico: await picoState(),
     // What every configured piece really does, written from its settings: { slot: { pieceId: text } }.
     real: Object.fromEntries(
       orbs.map((o) => [o.slot, Object.fromEntries(o.pieces.filter((p) => p.params).map((p) => [p.id, explainPiece(p, o)]))]),
@@ -161,6 +164,7 @@ async function askOrb(orb: Orb, answers: Record<string, unknown>, request: strin
 export async function orbAction(action: string, body: any, requestId: string) {
   const orbs = await loadOrbs();
   if (action === 'orb_list') return view(orbs);
+  if (action.startsWith('pico_')) return { pico: await picoAction(action, body) };
   if (action === 'orb_persona') {
     // Shared 性格: a text saves the owner's edit; null goes back to the built-in default.
     const text = body.text === null ? null : String(body.text ?? '').trim().slice(0, PERSONA_MAX);

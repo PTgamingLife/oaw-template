@@ -31,7 +31,7 @@ const saveReview = (r: Review) => db.from(T('owner')).update({ review: r }).eq('
 const button = (label: string, data: string) => ({ type: 'action', action: { type: 'postback', label: label.slice(0, 20), data, displayText: label.slice(0, 20) } });
 
 /** Build and send the look back for the last `period` days. Returns what was sent. */
-async function send(owner: string, to: (m: unknown[]) => Promise<unknown>, r: Review) {
+async function send(owner: string, to: (m: unknown[]) => Promise<unknown>, r: Review, scheduled: boolean) {
   const period = r.last ? Math.max(1, Math.round((Date.parse(today()) - Date.parse(r.last)) / 86400000)) : gap(r);
   const since = ago(Math.min(period, 31));
   const [orbs, stats, records] = await Promise.all([
@@ -68,9 +68,9 @@ async function send(owner: string, to: (m: unknown[]) => Promise<unknown>, r: Re
       },
     },
   ]);
-  await saveReview({ ...r, last: today(), count: r.count + 1 });
-  // 皮可: one 心電感應 for each look back that was sent.
-  await db.rpc(T('bump'), { p_key: 'review' }).then(() => {}, () => {});
+  // Only a scheduled look back moves the rhythm on and feeds 皮可 one 心電感應; asking for one by
+  // hand (「回顧」) can be done any number of times and counts for neither.
+  if (scheduled) await saveReview({ ...r, last: today(), count: r.count + 1 });
   return 'sent';
 }
 
@@ -78,7 +78,7 @@ async function send(owner: string, to: (m: unknown[]) => Promise<unknown>, r: Re
 export async function reviewJob(owner: string, line: Line) {
   const r = await loadReview();
   if (!r.last && r.count === 0) await saveReview(r); // remember when this account began
-  return due(r, today()) ? send(owner, (m) => line.push(owner, m), r) : 'not_due';
+  return due(r, today()) ? send(owner, (m) => line.push(owner, m), r, true) : 'not_due';
 }
 
 /** Owner text: 回顧 (now), 回顧 每週 / 每兩週 / 每月 / 自動, 回顧時間 …, or words after 「我想說」. */
@@ -88,7 +88,7 @@ export async function reviewText(text: string, replyToken: string, owner: string
   if (!text.startsWith('回顧')) return (await get(WAIT, 30)) ? feedback(text, reply, rid) : false;
   const r = await loadReview();
   if (text === '回顧') {
-    await send(owner, (m) => line.reply(replyToken, m), r);
+    await send(owner, (m) => line.reply(replyToken, m), r, false);
     return true;
   }
   if (/^回顧\s*(關閉|停止|取消|不要)$/.test(text)) {
