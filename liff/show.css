@@ -56,3 +56,7 @@ body.show-mode main { max-width: none; padding: 0; margin: 0; }
 #show-stage button:focus-visible, #show-stage a:focus-visible { outline: 3px solid var(--deep); outline-offset: 2px; }
 #show-stage .s-scroll { overflow-x: auto; }
 #show-stage .s-table td:not(:first-child):not(:nth-child(2)), #show-stage .s-table th:not(:first-child):not(:nth-child(2)) { text-align: right; white-space: nowrap; }
+/* Pages of one orb (行事曆／記帳); also used on the calendar page. */
+.s-tabs { display: flex; gap: 6px; background: rgba(255, 255, 255, .7); border-radius: 999px; padding: 4px; }
+.s-tabs a { flex: 1; text-align: center; text-decoration: none; font-weight: 700; font-size: 14px; color: #6b6a8c; border-radius: 999px; padding: 8px 0; }
+.s-tabs a.on { background: #5866d6; color: #fff; box-shadow: 0 3px 0 #4350b8; }

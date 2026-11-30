@@ -20,7 +20,7 @@ export const shiftMonth = (month, by) => {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`;
 };
 
-export async function calendarView(h, show, call) {
+export async function calendarView(h, show, call, tabs = null) {
   if (!document.getElementById('cal-css')) {
     const link = h('link', { id: 'cal-css', rel: 'stylesheet', href: 'calendar.css' });
     document.head.append(link);
@@ -119,6 +119,7 @@ export async function calendarView(h, show, call) {
         h('a', { class: 'cal-back', href: '?view=orbs', 'aria-label': '回我的 AI 秘書' }, '←'),
         h('h1', {}, '行事曆'),
       ),
+      ...(tabs ? [tabs] : []),
       h(
         'section',
         { class: 'cal-card' },

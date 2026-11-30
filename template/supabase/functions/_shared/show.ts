@@ -38,7 +38,24 @@ async function money(sources: string[]) {
       day,
       amount: rows.filter((r: any) => r.day === day).reduce((n: number, r: any) => n + r.amount, 0),
     })),
+    // The newest entries, so each one can be checked.
+    items: rows.slice(-30).reverse().map((r: any) => ({ day: r.day, title: r.title, amount: r.amount })),
   };
+}
+
+/**
+ * Pages of one orb's 顯示介面. A calendar orb that also keeps expenses gets a 記帳 page, so
+ * what was recorded can be seen without a second orb.
+ */
+async function tabsOf(orb: Orb, sources: string[]) {
+  if (orb.face !== 'calendar') return [];
+  const record = pieceOf(orb, 'record');
+  let spends = /花費|支出|記帳|開銷|帳/.test(`${record?.text ?? ''}${record?.params?.topic ?? ''}${record?.params?.how ?? ''}`);
+  if (!spends) {
+    const { count } = await db.from(T('records')).select('id', { count: 'exact', head: true }).eq('kind', 'expense').in('source_id', sources);
+    spends = (count ?? 0) > 0;
+  }
+  return spends ? [{ key: 'calendar', label: '行事曆' }, { key: 'money', label: '記帳' }] : [];
 }
 
 async function notes(sources: string[]) {
@@ -71,7 +88,11 @@ export async function showData(orb: Orb, owner: string, line: Line, body: any, r
   const sources = orb.targets.map((t) => (t === 'me' ? owner : t));
   const source = orb.targets.find((t) => t !== 'me') ?? owner;
   const head = { slot: orb.slot, name: orb.name, face: orb.face, faceName: FACE_NAME[orb.face], template: orb.template };
-  if (orb.face === 'calendar') return head;
+  if (orb.face === 'calendar') {
+    const tabs = await tabsOf(orb, sources).catch(() => []);
+    if (body.tab === 'money' && tabs.length) return { ...head, tabs, tab: 'money', money: await money(sources) };
+    return { ...head, tabs, tab: 'calendar' };
+  }
   if (orb.face === 'notes') {
     if (Number.isSafeInteger(body.id) && typeof body.done === 'boolean')
       await db.from(T('records')).update({ done: body.done }).eq('id', body.id).in('source_id', sources).eq('kind', 'todo');
