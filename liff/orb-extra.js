@@ -4,7 +4,7 @@ export const TYPES = {
   record: ['記錄整理', '例如：記下跟行程有關的內容，做成行事曆，每晚十點整理', '希望 AI 秘書記下對話裡的什麼重點、整理時怎麼分類、每晚幾點整理（沒說就是晚上 9 點）。有這片拼圖，秘書才會記下內容並在每晚整理。'],
   // Pieces saved before 記錄 and 整理分類 became one are shown under this name until the server folds them.
   organize: ['整理分類', '', ''],
-  command: ['指令', '例如：說「秘書」就執行後面交辦的事', '你與秘書的暗號，說了馬上執行。例如：「秘書幫我⋯⋯」就會幫你馬上執行後面交辦的事項。只說暗號，會直接顯示這顆光球的介面。'],
+  command: ['指令', '例如：說「秘書」就執行後面交辦的事', '你叫秘書做事的口令，說了馬上執行。例如：「秘書幫我⋯⋯」就會幫你馬上執行後面交辦的事項。只說指令，會直接顯示這顆光球的介面。'],
   push: ['定時提醒', '例如：每天早上 07:00 提醒我今天的行程', '在什麼時間，推播什麼特定內容。可以是一句固定的話（例如：每天早上八點提醒我喝水），或是記下來的資料（例如：每天早上提醒我今天的行程、待辦事項）。'],
   stats: ['統計', '例如：統計便當，每天 11:00 截止，每人以最後一次為準', '統計對話中的事件或數量，比如今天大家訂的便當清單數量。也可以請 AI 估算數值，比如每個人飲食的熱量（估算值僅供參考）。（只能用在群組）'],
   announce: ['公告', '例如：我說「發到群組：…」就發到這個群組', '從主對話要求秘書，把訊息發送到這個群組。（只能用在群組）'],
@@ -133,6 +133,51 @@ export function addGroupHelp(ui, basicId, refresh) {
     ['按下面的「我綁定好了」，對話對象就會出現那個群組。'],
   ];
   sheet('新增群組', '官方帳號沒有辦法用連結自己加入群組，要由群組成員邀請它。', [['我綁定好了', refresh], ['先不用', null, 'ghost']], [h('ol', { class: 'steps' }, steps.map((t) => h('li', {}, t)))], true);
+}
+
+/**
+ * 五步檢查表, shown after 確認: what the whole orb will do, step by step (written by the server from
+ * the settings), then questions about what looks missing. `act` = { start(), answer(hint, text),
+ * accept(suggestion) }. Nothing is lit until the owner presses the first button.
+ */
+export function stepsSheet(ui, cur, r, act) {
+  const { h, sheet } = ui;
+  const cannot = /做不到/.test(r.note || '');
+  const close = (el) => el.closest('.scrim')?.remove();
+  const steps = h(
+    'ol',
+    { class: 'steps5' },
+    (r.steps ?? []).map((s) => h('li', {}, h('b', {}, s.title), h('ul', {}, s.lines.map((l) => h('li', {}, l))))),
+  );
+  const asks = (r.hints ?? []).map((hint) => {
+    const input = h('input', { class: 'late', maxlength: '120', placeholder: hint.example, 'aria-label': hint.ask }); // not focused on open: the steps are read first
+    const go = h('button', { class: 'btn3d small', type: 'button' }, '補上');
+    go.addEventListener('click', () => input.value.trim() && (close(go), act.answer(hint, input.value.trim())));
+    return h('div', { class: 'hint' }, h('p', {}, hint.ask), h('div', { class: 'hint-row' }, input, go));
+  });
+  const ideas = (r.proposal?.suggest ?? []).map((sug) => {
+    const go = h('button', { class: 'btn3d small', type: 'button' }, '加上');
+    go.addEventListener('click', () => (close(go), act.accept(sug)));
+    return h('div', { class: 'hint' }, h('p', {}, `AI 建議加一片「${TYPES[sug.type][0]}」：${sug.text}`), h('div', { class: 'hint-row' }, go));
+  });
+  const more = asks.length + ideas.length;
+  sheet(
+    cannot ? '整理好了，但有做不到的部分' : '請確認這五步',
+    cannot ? null : '這是這顆光球會做的事，由設定直接整理出來。每一步都對了再啟動。',
+    [
+      [cur.on ? '都正確，更新光球' : '都正確，啟動光球', act.start],
+      ['再調整', null, 'ghost'],
+    ],
+    [
+      cannot ? h('div', { class: 'issue' }, r.note) : null,
+      steps,
+      !cannot && r.note ? h('p', { class: 'ai-note' }, r.note) : null,
+      more ? h('p', { class: 'hint-title' }, '要不要補上？（不補也可以啟動）') : null,
+      ...asks,
+      ...ideas,
+    ],
+    true,
+  );
 }
 
 /**

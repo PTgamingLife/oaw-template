@@ -88,7 +88,7 @@ export function lookBack(orbs: Orb[], counts: Counts, records: Record<string, nu
     const pushes = o.pieces.filter((p) => p.type === 'push' && p.params);
     const sent = pushes.reduce((sum, p) => sum + n(K.sent(o.slot, p.id)), 0);
     if (pushes.length) parts.push(`提醒送出 ${sent} 次`);
-    if (o.pieces.some((p) => p.type === 'command')) parts.push(`暗號用了 ${n(K.cue(o.slot))} 次`);
+    if (o.pieces.some((p) => p.type === 'command')) parts.push(`指令用了 ${n(K.cue(o.slot))} 次`);
     if (o.pieces.some((p) => p.type === 'answer')) parts.push(`回答 ${n(K.answer(o.slot))} 次`);
     if (o.pieces.some((p) => p.type === 'stats')) parts.push(`統計 ${n(K.tally(o.slot))} 次`);
     lines.push(`${o.name}：${parts.join('、') || '沒有可以計數的拼圖'}`);
@@ -101,7 +101,7 @@ export function lookBack(orbs: Orb[], counts: Counts, records: Record<string, nu
       }
     }
     if (o.pieces.some((p) => p.type === 'record') && kept === 0) findings.push(`${o.name}這段時間沒有記到任何內容。`);
-    if (o.pieces.some((p) => p.type === 'command') && n(K.cue(o.slot)) === 0) findings.push(`${o.name}的暗號這段時間沒有用過。`);
+    if (o.pieces.some((p) => p.type === 'command') && n(K.cue(o.slot)) === 0) findings.push(`${o.name}的指令這段時間沒有用過。`);
     const answers = n(K.answer(o.slot));
     if (answers >= periodDays * 40) findings.push(`${o.name}的「回答」用了 ${answers} 次，是最花 AI 額度的地方。`);
   }

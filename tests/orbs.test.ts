@@ -188,7 +188,7 @@ test('AI proposals are limited to what the orb may hold, and applying one never 
       drop: [5, 99],
       suggest: [
         { type: 'stats', text: '統計便當' }, // groups only
-        { type: 'command', text: '第二個暗號' }, // already has one
+        { type: 'command', text: '第二個指令' }, // already has one
         { type: 'push', text: '每天 08:00 提醒我待辦' },
         { type: 'shell', text: 'x' },
       ],

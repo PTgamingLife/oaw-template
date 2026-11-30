@@ -3,7 +3,7 @@
 // pieces to the AI, which asks back about anything missing; only a complete orb can be lit.
 import { securityMessage } from './security.js';
 import { fourthOrb } from './outward-orb.js';
-import { adjustSheet, doesList, doingCard, faceLabel, realLine, hold, planSheet, targetPicker, tray as trayView, TYPES } from './orb-extra.js';
+import { adjustSheet, doesList, doingCard, faceLabel, realLine, hold, planSheet, stepsSheet, targetPicker, tray as trayView, TYPES } from './orb-extra.js';
 
 const MOODS = ['m-hop', 'm-tilt', 'm-spin', 'm-pop', 'm-proud', 'm-shy', 'm-sleep', 'm-step'];
 // Moods that already have a generated expression clip (the rest are added as they are made).
@@ -63,7 +63,7 @@ export async function orbsView(h, show, call) {
     );
     scrim.addEventListener('click', (e) => e.target === scrim && scrim.remove());
     stage.append(scrim);
-    const field = scrim.querySelector('textarea,input');
+    const field = scrim.querySelector('textarea,input:not(.late)');
     if (field) setTimeout(() => field.focus(), 50);
   }
   const notice = (title, text) => sheet(title, text, [['知道了', null]], [], true);
@@ -286,7 +286,7 @@ export async function orbsView(h, show, call) {
       placed: (t) => (draft(cur.slot, null), board(state.orbs.find((x) => x.slot === cur.slot)), notice(`「${t.name}」放好了`, (cur.targets.length ? '' : '請先在上面選「對話對象」。') + '看過之後按右上角「確認」就能啟動；想改哪一片，點它按「設定」。')),
       add: (type) => {
         if (type === 'command' && cur.pieces.some((p) => p.type === 'command'))
-          return notice('每顆光球只能有一個「指令」', '一顆光球只需要一個暗號，所以只能放一片「指令」拼圖。');
+          return notice('每顆光球只能有一個「指令」', '一顆光球只需要一個指令的字，所以只能放一片「指令」拼圖。');
         if (cur.pieces.length >= 12) return notice('拼圖太多了', '一顆光球最多放 12 片拼圖。');
         const n = cur.pieces.length;
         addPiece(type, '', 0.22 + (n % 3) * 0.28, 0.2 + (Math.floor(n / 3) % 3) * 0.3);
@@ -441,7 +441,7 @@ export async function orbsView(h, show, call) {
     dirty = false;
     plane();
     const first = r.issues[0];
-    if (!first) return summary(r.note, r.does);
+    if (!first) return summary(r);
     const more = r.issues.length > 1 ? `（還有 ${r.issues.length - 1} 項）` : '';
     const box = h('div', { class: 'issue' }, first.text);
     const piece = cur.pieces.find((p) => p.id === first.piece);
@@ -468,25 +468,30 @@ export async function orbsView(h, show, call) {
       ], [box], true);
     sheet('還差一步', null, [['知道了', null]], [box], true);
   }
-  function summary(note, does = []) {
-    const linked = new Set(cur.links.flat());
-    const alone = cur.pieces.filter((p) => cur.pieces.length > 1 && !linked.has(p.id)).map((p) => TYPES[p.type][0]);
-    // Under each piece: what it will really do, written by the program from its settings.
-    const real = new Map(does.map((d) => [d.id, d.text]));
-    const list = h('ul', {}, cur.pieces.map((p) => h('li', {}, h('b', {}, TYPES[p.type][0]), `：${p.text}`, real.get(p.id) ? h('small', {}, `會做：${real.get(p.id)}`) : null)));
-    // The AI must say what it cannot do; show that part where it cannot be missed.
-    const cannot = /做不到/.test(note || '');
+  // 五步檢查表 before lighting: an answer or an accepted suggestion becomes a piece and is checked again.
+  function summary(r) {
     const slot = cur.slot;
-    sheet(cannot ? 'AI 整理好了，但有做不到的部分' : 'AI 整理好了', cannot ? null : note || null, [
-      [cur.on ? '更新光球' : '啟動光球', async () => {
-        const r = await server('orb_toggle', { slot, on: true });
-        if (!r) return;
+    const place = (type, text) => {
+      const [n, last] = [cur.pieces.length, cur.pieces.at(-1)];
+      const id = addPiece(type, text, 0.22 + (n % 3) * 0.28, 0.2 + (Math.floor(n / 3) % 3) * 0.3);
+      if (last) cur.links.push([last.id, id]);
+    };
+    stepsSheet(ui, cur, r, {
+      start: async () => {
+        const t = await server('orb_toggle', { slot, on: true });
+        if (!t) return;
         if (menuChanged()) await publishMenu(true);
         home();
-        if (r.timed === false) notice('光球已啟動', '定時功能（定時提醒、統計截止）暫時無法排程，其他功能正常。請稍後再開關一次光球，或聯絡專員。');
-      }],
-      ['再調整', null, 'ghost'],
-    ], [cannot ? h('div', { class: 'issue' }, note) : null, h('div', { class: 'good' }, list), alone.length ? h('p', {}, `「${alone.join('、')}」沒有和其他拼圖連結，會各自獨立運作。`) : null], true);
+        if (t.timed === false) notice('光球已啟動', '定時功能（定時提醒、統計截止）暫時無法排程，其他功能正常。請稍後再開關一次光球，或聯絡專員。');
+      },
+      answer: (hint, text) => {
+        const p = cur.pieces.find((x) => x.id === hint.edit);
+        if (p) (p.text = `${p.text}；${text}`.slice(0, 200)), (p.params = null);
+        else place(hint.add, text);
+        check({});
+      },
+      accept: (sug) => (place(sug.type, sug.text), check({})),
+    });
   }
 
   window.addEventListener('resize', () => cur && lines());
