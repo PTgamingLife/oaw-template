@@ -320,3 +320,25 @@ grant select, insert, update, delete on public.__px___scratch to service_role;
 
 -- 卜卦拼圖: the owner's hexagram of each day (lines 6-9 and the coins), last 30 days.
 alter table public.__px___owner add column if not exists divine jsonb;
+
+-- 回顧: small daily counters of what the secretary did (how often a reminder was sent or had
+-- nothing to send, a cue word was used, …). Numbers only, no content; kept 100 days.
+create table if not exists public.__px___stats (
+  day date not null,
+  key text not null,
+  n integer not null default 0,
+  primary key (day, key)
+);
+alter table public.__px___stats enable row level security;
+revoke all on public.__px___stats from public, anon, authenticated;
+grant select, insert, update, delete on public.__px___stats to service_role;
+create or replace function public.__px___bump(p_key text)
+returns void language sql security invoker set search_path = '' as $$
+  insert into public.__px___stats (day, key, n)
+  values ((now() at time zone 'Asia/Taipei')::date, left(p_key, 60), 1)
+  on conflict (day, key) do update set n = public.__px___stats.n + 1;
+$$;
+revoke all on function public.__px___bump(text) from public, anon, authenticated;
+grant execute on function public.__px___bump(text) to service_role;
+-- 回顧 settings and progress: { every, day, time, first, last, count }.
+alter table public.__px___owner add column if not exists review jsonb;

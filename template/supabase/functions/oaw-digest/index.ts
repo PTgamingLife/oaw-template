@@ -17,6 +17,7 @@ import { outwardDigest } from '../_shared/outward.ts';
 import { orbClaims, orbFor, pieceOf } from '../_shared/orb-logic.ts';
 import { runJob } from '../_shared/orb-run.ts';
 import { updateNotice } from '../_shared/update-notice.ts';
+import { reviewJob } from '../_shared/review.ts';
 import {
   apricoKey,
   db,
@@ -118,6 +119,7 @@ Deno.serve(async (req) => {
   const line = lineClient(await statelessToken(env('LINE_MSG_ID'), secret));
   // 領航者版 事業官方帳號: tonight's customer summary, sent to the owner's secretary account.
   if (job === 'outward') return json({ job, result: await outwardDigest().catch(() => 'failed') });
+  if (job === 'review') return json({ job, result: await reviewJob(owner, line).catch(() => 'failed') });
   if (job === 'morning') return json({ job, result: await runMorning(owner, line).catch(() => 'failed') });
   if (job === 'night') return json({ job, result: await runNight(owner, line).catch(() => 'failed') });
   if (job === 'digest') {

@@ -9,7 +9,8 @@ import { studyJob } from './study.ts';
 import { eventsCard } from './event-card.ts';
 import { dailyCap } from './caps.ts';
 import { noticeCard, quotaCard } from './onboarding.ts';
-import { apricoKey, countToday, db, env, onceToday, saveMessage, T } from './store.ts';
+import { apricoKey, bump, countToday, db, env, onceToday, saveMessage, T } from './store.ts';
+import { K } from './review-model.ts';
 
 type Line = {
   call: (path: string, body?: unknown, method?: string) => Promise<any>;
@@ -149,6 +150,7 @@ export async function orbText(
   const stats = orb.target === 'me' ? null : pieceOf(orb, 'stats'),
     answer = pieceOf(orb, 'answer');
   const tally = async () => {
+    await bump(K.tally(orb.slot));
     if ((await countToday(`tally:${sourceId}`, await dailyCap(20))) < 0)
       return void (await reply(noticeCard('🧾 統計', '今天統計的次數已達上限，明天再試。')));
     const card = await runTally(stats!, sourceId, line, `tally-${rid}`);
@@ -176,6 +178,7 @@ export async function orbText(
     const page =
       o.face && liff ? { label: `打開${FACE_NAME[o.face]}`, uri: `${liff}?view=show&slot=${o.slot}` } : undefined;
     const show = o.face === 'calendar' ? 'calendar' : o.face ? 'summary' : String(c.params!.show);
+    await bump(K.cue(o.slot));
     if ((o.face === 'stats' || c.params!.show === 'stats') && stats) await tally();
     else await reply((await viewCard(show, sourceId, false, owner, page))!);
     return true;
@@ -187,14 +190,19 @@ export async function orbText(
   // The cap is only looked up when a cue was really said (it asks Aprico which plan this is).
   const said = text.replace(/^[@＠]/, '');
   for (const { c } of cues)
-    if (said.startsWith(String(c.params!.word)) && (await callWord(event, line, owner, sourceId, String(c.params!.word), await dailyCap(30), focus, style)))
+    if (said.startsWith(String(c.params!.word)) && (await callWord(event, line, owner, sourceId, String(c.params!.word), await dailyCap(30), focus, style))) {
+      await bump(K.cue(orb.slot));
       return true;
+    }
   // 回答: every message gets a reply (short unless a question was asked). Capped per day.
   if (answer) {
     // Keep the line first (also in the 1:1 chat, whose usual save is skipped once we answer).
     if (pieceOf(orb, 'record') || stats)
       await saveMessage(sourceId, userId === owner, event.message.text, userId);
-    if (await answerAll(event, line, owner, sourceId, await dailyCap(60), { ...style, brief: true })) return true;
+    if (await answerAll(event, line, owner, sourceId, await dailyCap(60), { ...style, brief: true })) {
+      await bump(K.answer(orb.slot));
+      return true;
+    }
   }
   // Groups: keep the line when this orb records or counts. (The 1:1 chat saves in the webhook.)
   if (orb.target !== 'me' && (pieceOf(orb, 'record') || stats))
@@ -220,6 +228,8 @@ export async function runJob(name: string, orbs: Orb[], owner: string, line: Lin
   const results: string[] = [];
   for (const [i, t] of targets.entries())
     results.push(await jobIn(job.kind, orb, piece, t === 'me' ? owner : t, i ? `-${i}` : '', owner, line).catch(() => 'failed'));
+  // 回顧 counts how often a reminder went out, and how often it had nothing to send.
+  if (job.kind === 'push' && results.length) await bump(results.includes('sent') ? K.sent(orb.slot, piece.id) : K.quiet(orb.slot, piece.id));
   return results.find((r) => r === 'sent') ?? results[0] ?? 'gone';
 }
 

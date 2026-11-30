@@ -52,8 +52,8 @@ import {
   takePending,
   upsertMember,
 } from '../_shared/store.ts';
-import { ownerCommand, ownerFile } from '../_shared/files.ts';
-import { studyPostback } from '../_shared/study.ts';
+import { ownerCommand, ownerFile, ownerPostback } from '../_shared/files.ts';
+
 import { nightAnswer } from '../_shared/daily.ts';
 
 /** Aprico app API: '' = secretary reply, 'design' = config edit, 'settings' = owner message. */
@@ -159,7 +159,7 @@ async function handle(event: any, line: ReturnType<typeof lineClient>) {
         return void (await reply(noticeCard('沒有送出', sendErrorText((e as Error).message))));
       }
     }
-    const study = ownerNow === userId ? await studyPostback(data) : null;
+    const study = ownerNow === userId ? await ownerPostback(data) : null;
     if (study) return void (await reply(...study));
     const announce = ownerNow === userId ? await announcePostback(data, userId) : null;
     if (announce) return void (await reply(announce));

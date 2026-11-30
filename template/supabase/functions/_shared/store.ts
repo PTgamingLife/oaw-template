@@ -256,6 +256,9 @@ export async function saveRecords(rows: Record<string, unknown>[]) {
   if (rows.length) await db.from(T('records')).insert(rows);
 }
 
+/** 回顧: add one to today's counter for `key` (numbers only; never fails the caller). */
+export const bump = (key: string) => db.rpc(T('bump'), { p_key: key }).then(() => {}, () => {});
+
 /** Raw chat lines are kept 15 days (30 until 2026.12.28); what was organised from them stays. */
 export const MESSAGE_DAYS = 15;
 export async function purgeOldMessages(days = MESSAGE_DAYS) {
@@ -263,6 +266,8 @@ export async function purgeOldMessages(days = MESSAGE_DAYS) {
     .from(T('messages'))
     .delete()
     .lt('sent_at', new Date(Date.now() - days * 86400000).toISOString());
+  // 回顧's counters are numbers only; a hundred days is more than any look back needs.
+  await db.from(T('stats')).delete().lt('day', new Date(Date.now() - 100 * 86400000).toISOString().slice(0, 10)).then(() => {}, () => {});
   // What a linked account sent over is kept 30 days, as its page says.
   await db
     .from(T('link_inbox'))
