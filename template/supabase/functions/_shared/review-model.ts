@@ -7,11 +7,13 @@ import { PIECE_NAME, type Orb } from './orb-model.ts';
 export const EVERY = ['auto', 'week', '2week', 'month'] as const;
 export type Every = (typeof EVERY)[number];
 export type Review = { every: Every; day: number; time: string; first: string; last: string; count: number };
-export const EVERY_NAME: Record<Every, string> = { auto: '自動（前四次每週，之後每兩週）', week: '每週', '2week': '每兩週', month: '每月' };
+export const EVERY_NAME: Record<Every, string> = { auto: '自動（前兩次每三天，之後每週）', week: '每週', '2week': '每兩週', month: '每月' };
+/** Every look back ends with this question. */
+export const ASK = '還有什麼煩惱，我可以替你解決得更好嗎？';
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Stored settings, cleaned. Default: Sunday 20:00, weekly for the first four, then every two weeks. */
+/** Stored settings, cleaned. Default: every three days for the first two, then weekly on Sunday, 20:00. */
 export function cleanReview(v: any, today: string): Review {
   return {
     every: EVERY.includes(v?.every) ? v.every : 'auto',
@@ -25,15 +27,18 @@ export function cleanReview(v: any, today: string): Review {
 
 const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 const weekday = (ymd: string) => new Date(ymd + 'T00:00:00Z').getUTCDay();
+/** The first two come quickly, three days apart, while the owner is still settling in. */
+const early = (r: Review) => r.every === 'auto' && r.count < 2;
 /** Days that must pass between two reviews. */
-export const gap = (r: Review) => (r.every === 'week' || (r.every === 'auto' && r.count < 4) ? 7 : r.every === 'month' ? 28 : 14);
+export const gap = (r: Review) => (early(r) ? 3 : r.every === 'week' || r.every === 'auto' ? 7 : r.every === 'month' ? 28 : 14);
 
 /**
- * Is a review due on `today` (Taipei date)? Only on the chosen weekday, and only when enough
- * days have passed since the last one (the first comes at least 5 days after the account began,
- * so there is something to look back on).
+ * Is a review due on `today` (Taipei date)? The first two come three days after the account
+ * began and three days after that, on whatever weekday that is. From then on only on the chosen
+ * weekday, once enough days have passed since the last one.
  */
 export function due(r: Review, today: string) {
+  if (early(r)) return days(r.last || r.first, today) >= 3;
   if (weekday(today) !== r.day) return false;
   if (!r.last) return days(r.first, today) >= 5;
   return days(r.last, today) >= gap(r) - 1;

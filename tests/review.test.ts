@@ -1,24 +1,34 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyProposal, cleanReview, due, gap, K, lookBack, reviewSetting, settingText } from '../template/supabase/functions/_shared/review-model.ts';
+import { applyProposal, ASK, cleanReview, due, gap, K, lookBack, reviewSetting, settingText } from '../template/supabase/functions/_shared/review-model.ts';
 import { defaultOrbs } from '../template/supabase/functions/_shared/orb-model.ts';
 
-test('回顧 comes weekly for the first four, then every two weeks; it can be moved but not switched off', () => {
+test('回顧 comes every three days for the first two, then weekly; it can be moved but not switched off', () => {
   const r = cleanReview(null, '2026-12-01'); // a Tuesday
   assert.deepEqual(r, { every: 'auto', day: 0, time: '20:00', first: '2026-12-01', last: '', count: 0 });
-  assert.equal(due(r, '2026-12-02'), false); // not a Sunday
-  assert.equal(due(r, '2026-12-06'), true); // first Sunday, five days in
-  assert.equal(due(cleanReview({ first: '2026-12-04' }, ''), '2026-12-06'), false); // too soon to look back
-  assert.equal(due({ ...r, last: '2026-12-06', count: 1 }, '2026-12-13'), true);
-  assert.equal(gap({ ...r, count: 3 }), 7);
-  assert.equal(gap({ ...r, count: 4 }), 14);
-  assert.equal(due({ ...r, last: '2026-12-27', count: 4 }, '2027-01-03'), false);
-  assert.equal(due({ ...r, last: '2026-12-27', count: 4 }, '2027-01-10'), true);
+  // The first two: three days in, and three days after that, whatever the weekday.
+  assert.equal(due(r, '2026-12-03'), false);
+  assert.equal(due(r, '2026-12-04'), true); // a Friday
+  assert.equal(due({ ...r, last: '2026-12-04', count: 1 }, '2026-12-06'), false);
+  assert.equal(due({ ...r, last: '2026-12-04', count: 1 }, '2026-12-07'), true);
+  assert.equal(gap({ ...r, count: 1 }), 3);
+  // From the third on: weekly, on the chosen weekday (Sunday).
+  assert.equal(gap({ ...r, count: 2 }), 7);
+  assert.equal(due({ ...r, last: '2026-12-07', count: 2 }, '2026-12-10'), false);
+  assert.equal(due({ ...r, last: '2026-12-07', count: 2 }, '2026-12-13'), true); // Sunday, six days later
+  assert.equal(due({ ...r, last: '2026-12-13', count: 3 }, '2026-12-20'), true);
+  assert.equal(due({ ...r, last: '2026-12-13', count: 9 }, '2026-12-20'), true); // stays weekly
+  // A chosen rhythm is followed from the start.
+  assert.equal(due({ ...r, every: 'week' }, '2026-12-04'), false);
+  assert.equal(due({ ...r, every: 'week' }, '2026-12-06'), true);
+  assert.equal(due({ ...r, every: '2week', last: '2026-12-06', count: 1 }, '2026-12-13'), false);
+  assert.equal(due({ ...r, every: '2week', last: '2026-12-06', count: 1 }, '2026-12-20'), true);
   assert.equal(due({ ...r, every: 'month', last: '2026-12-06', count: 1 }, '2026-12-27'), false);
   assert.equal(due({ ...r, every: 'month', last: '2026-12-06', count: 1 }, '2027-01-03'), true);
   // There is no value that means "never".
   assert.equal(cleanReview({ every: 'off' }, '2026-12-01').every, 'auto');
   assert.equal(reviewSetting('回顧 關閉', r), null);
+  assert.equal(ASK, '還有什麼煩惱，我可以替你解決得更好嗎？');
   assert.equal(reviewSetting('回顧 每月', r)!.every, 'month');
   assert.equal(reviewSetting('回顧每兩週', r)!.every, '2week');
   assert.deepEqual([reviewSetting('回顧時間 週三 21:30', r)!.day, reviewSetting('回顧時間 週三 21:30', r)!.time], [3, '21:30']);

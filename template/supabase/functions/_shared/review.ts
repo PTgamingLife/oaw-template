@@ -4,7 +4,7 @@
 // answers with a suggestion; nothing changes until the owner presses 套用.
 import { noticeCard, quotaCard } from './onboarding.ts';
 import { loadOrbs, orbAction, syncCron } from './orbs.ts';
-import { applyProposal, cleanReview, due, gap, lookBack, reviewSetting, settingText, type Proposal, type Review } from './review-model.ts';
+import { applyProposal, ASK, cleanReview, due, gap, lookBack, reviewSetting, settingText, type Proposal, type Review } from './review-model.ts';
 import { apricoKey, db, env, T } from './store.ts';
 
 type Line = { reply: (token: string, m: unknown[]) => Promise<unknown>; push: (to: string, m: unknown[]) => Promise<unknown> };
@@ -54,7 +54,7 @@ async function send(owner: string, to: (m: unknown[]) => Promise<unknown>, r: Re
     ...(look.findings.length ? ['', '我注意到：', ...look.findings.map((f) => `・${f}`)] : []),
     ...(look.proposals.length ? ['', '建議：', ...look.proposals.map((p, i) => `${i + 1}. ${p.text}`)] : []),
     '',
-    '有哪裡用起來不順嗎？按「我想說」直接告訴我。',
+    `${ASK}\n按「我想說」直接告訴我。`,
   ].join('\n');
   await to([
     {
