@@ -1,24 +1,20 @@
-// 第 4 顆光球 on the secretary account: the owner's 事業官方帳號 (領航者版). Only a 領航者版
-// member can open it; for anyone else it is shown locked. Opening it shows what the outward
-// account sent over the link: instant notices and the nightly customer summaries.
+// The owner's 事業官方帳號 (領航者版) on the secretary account: a small button under the orbs
+// (it used to be a fourth orb, which crowded them). Only a 領航者版 member can open it; for
+// anyone else it is shown locked. Opening it shows what the outward account sent over the
+// link: instant notices and the nightly customer summaries.
 
-/** The fourth orb on the orb page. `notice(title, text)` is the page's own message sheet. */
+/** The button in the tools row. `notice(title, text)` is the page's own message sheet. */
 export function fourthOrb(h, state, notice) {
   const member = state.navigatorMember === true;
   const b = h(
     'button',
-    {
-      class: 'orb fourth' + (member ? '' : ' off locked'),
-      type: 'button',
-      'aria-label': member ? '事業官方帳號' : '事業官方帳號，領航者版才能打開',
-    },
-    h('span', { class: 'ball' }, member ? null : h('span', { class: 'lock', 'aria-hidden': 'true' }, '🔒')),
-    h('span', { class: 'tag' }, '事業帳號 ', h('small', {}, member ? '' : '領航者版')),
+    { class: 'btn3d ghost small', id: 'biz-open', type: 'button', 'aria-label': member ? '事業官方帳號' : '事業官方帳號，領航者版才能打開' },
+    member ? '事業帳號' : '🔒 事業帳號',
   );
   b.addEventListener('click', () =>
     member
       ? (location.href = '?view=feed')
-      : notice('領航者版才能打開', '這顆光球會整理你事業官方帳號的顧客互動：誰想找真人、每天的顧客摘要。開通領航者版後就可以使用。'),
+      : notice('領航者版才能打開', '這裡會整理你事業官方帳號的顧客互動：誰想找真人、每天的顧客摘要。開通領航者版後就可以使用。'),
   );
   return b;
 }
