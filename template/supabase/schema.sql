@@ -342,3 +342,5 @@ revoke all on function public.__px___bump(text) from public, anon, authenticated
 grant execute on function public.__px___bump(text) to service_role;
 -- 回顧 settings and progress: { every, day, time, first, last, count }.
 alter table public.__px___owner add column if not exists review jsonb;
+-- 煩惱獸 皮可: the mascot that grows with use { name, stage, talk, rev, floatTalk, floatRev, through, revSeen }.
+alter table public.__px___owner add column if not exists pico jsonb;

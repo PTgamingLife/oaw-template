@@ -206,3 +206,28 @@ body.orbs-mode main{max-width:none;height:100%;padding:0;margin:0}
 #orbs-stage .hint-row input{flex:1;min-width:0;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:#fff;color:var(--ink)}
 #orbs-stage .hint-row .btn3d{width:auto;flex:none}
 #orbs-stage .ai-note{font-size:13px;line-height:1.6;color:var(--ink-soft,#6b6a8c);margin:0 0 6px}
+/* 煩惱獸 皮可 */
+#orbs-stage .view .sky{min-height:390px}
+#orbs-stage .mascot.pico{display:flex;flex-direction:column;align-items:center;gap:6px;width:auto;max-height:none;bottom:2%}
+#orbs-stage .pico-body{position:relative;border:0;background:none;padding:0;margin:0;width:168px;height:168px;cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent;flex:none}
+/* The pictures share one canvas so the stages keep their real proportions; the small ones are
+   shown larger here so the egg and the baby are not lost on the page. */
+#orbs-stage .pico-fig{width:100%;height:100%;transform:scale(var(--s,1));transform-origin:50% 86%}
+#orbs-stage .pico-body img{width:100%;height:100%;object-fit:contain;max-height:none}
+#orbs-stage .pico-body.glow img{filter:drop-shadow(0 0 14px rgba(255,214,92,.95)) drop-shadow(0 0 30px rgba(255,190,60,.7));animation:pico-glow 1.6s ease-in-out infinite}
+@keyframes pico-glow{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+#orbs-stage .pico-body img.grow{animation:pico-grow .9s ease-in forwards}
+@keyframes pico-grow{0%{transform:rotate(0) scale(1)}60%{transform:rotate(540deg) scale(.55);filter:brightness(1.6)}100%{transform:rotate(720deg) scale(1.05);filter:brightness(2.4)}}
+#orbs-stage .ring{position:absolute;inset:0;pointer-events:none;animation:pico-orbit 14s linear infinite}
+@keyframes pico-orbit{to{transform:rotate(360deg)}}
+#orbs-stage .bit{position:absolute;left:50%;top:50%;width:13px;height:13px;margin:-6.5px;transform:rotate(var(--a)) translateY(-78px);transition:transform .6s cubic-bezier(.5,0,.8,.4),opacity .6s ease}
+#orbs-stage .orb-bit{border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#FFE07A 45%,#FFA826);box-shadow:0 0 8px rgba(255,200,80,.9)}
+#orbs-stage .bolt-bit{font-size:14px;line-height:13px;text-align:center;filter:drop-shadow(0 0 4px rgba(124,140,240,.9))}
+#orbs-stage .ring.eat .bit{transform:rotate(var(--a)) translateY(0) scale(.2);opacity:0}
+#orbs-stage .xp{position:relative;width:150px;height:9px;border-radius:999px;background:rgba(255,255,255,.75);box-shadow:inset 0 1px 2px rgba(88,102,214,.25);overflow:hidden;flex:none}
+#orbs-stage .xp::after{content:'';position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:#5866D6}
+#orbs-stage .xp i{position:absolute;top:0;bottom:0;transition:width .5s ease}
+#orbs-stage .xp-talk{right:50%;background:linear-gradient(270deg,#FFC53D,#FFE07A);border-radius:999px 0 0 999px}
+#orbs-stage .xp-rev{left:50%;background:linear-gradient(90deg,#7C8CF0,#B9C2FF);border-radius:0 999px 999px 0}
+#orbs-stage .pico-name{border:0;background:rgba(255,255,255,.8);color:var(--ink);font:inherit;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;cursor:pointer;flex:none}
+@media (prefers-reduced-motion: reduce){#orbs-stage .ring,#orbs-stage .pico-body.glow img{animation:none}}

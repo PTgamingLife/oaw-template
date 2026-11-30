@@ -12,7 +12,8 @@ import { loadOrbs } from './orbs.ts';
 import { STUDY_COMMAND, cleanMaterial, minDays } from './study-model.ts';
 import { studyCreate } from './study.ts';
 import { DIVINE_COMMAND } from './divine.ts';
-import { env } from './store.ts';
+import { bump, env } from './store.ts';
+import { K } from './review-model.ts';
 import { reviewPostback, reviewText } from './review.ts';
 import { studyPostback } from './study.ts';
 import { changePostback } from './chat-change.ts';
@@ -74,6 +75,7 @@ export async function ownerFile(message: any, token: string) {
 /** Owner text that belongs to these flows. Returns false when the text is something else. */
 export async function ownerCommand(text: string, replyToken: string, owner: string, line: Line, token: string) {
   const reply = (...m: unknown[]) => line.reply(replyToken, m);
+  await bump(K.talk); // 皮可 grows with how often its owner talks to it
   if (await reviewText(text, replyToken, owner, line, String(Date.now()))) return true;
   if (text === FIT_GO) return fitRun(replyToken, owner, line);
   if (text === DIVINE_COMMAND) {
