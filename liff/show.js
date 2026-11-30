@@ -31,14 +31,15 @@ export async function showView(h, show, call, slot) {
       return false;
     }
   };
-  const wanted = new URLSearchParams(location.search).get('tab') === 'money' ? { tab: 'money' } : {};
-  if (!(await load(wanted))) return;
-  // A calendar orb that also keeps expenses has two pages; each is its own address.
+  const asked = new URLSearchParams(location.search).get('tab');
+  if (!(await load(['money', 'calendar'].includes(asked) ? { tab: asked } : {}))) return;
+  // An orb can have two pages (行事曆／記帳). The first is its home; each has its own address.
   const tabs = () =>
     (d.tabs ?? []).length > 1
-      ? h('nav', { class: 's-tabs', 'aria-label': '頁面' }, d.tabs.map((t) => h('a', { href: `?view=show&slot=${slot}${t.key === 'money' ? '&tab=money' : ''}`, ...(t.key === d.tab ? { class: 'on', 'aria-current': 'page' } : {}) }, t.label)))
+      ? h('nav', { class: 's-tabs', 'aria-label': '頁面' }, d.tabs.map((t, i) => h('a', { href: `?view=show&slot=${slot}${i ? `&tab=${t.key}` : ''}`, ...(t.key === d.tab ? { class: 'on', 'aria-current': 'page' } : {}) }, t.label)))
       : null;
-  if (d.face === 'calendar' && d.tab !== 'money') return (await import('./calendar.js')).calendarView(h, show, call, tabs());
+  if (d.tab === 'calendar' || (d.face === 'calendar' && d.tab !== 'money')) return (await import('./calendar.js')).calendarView(h, show, call, tabs());
+  const moneyPage = d.face === 'calendar' && d.tab === 'money'; // 記帳 as a calendar orb's second page
 
   const card = (title, side, ...kids) => h('section', { class: 's-card' }, h('h2', {}, title, side ? h('small', {}, side) : null), ...kids.flat(Infinity));
   const empty = (text) => h('p', { class: 's-empty' }, text);
@@ -170,9 +171,9 @@ export async function showView(h, show, call, slot) {
 
   function draw() {
     stage.replaceChildren(
-      h('div', { class: 's-top' }, h('a', { class: 's-back', href: '?view=orbs', 'aria-label': '打開秘書' }, '←'), h('h1', {}, d.name), h('span', {}, d.tab === 'money' ? '記帳' : d.faceName)),
+      h('div', { class: 's-top' }, h('a', { class: 's-back', href: '?view=orbs', 'aria-label': '打開秘書' }, '←'), h('h1', {}, d.name), h('span', {}, moneyPage ? '記帳' : d.faceName)),
       ...[tabs()].filter(Boolean),
-      ...(d.tab === 'money' ? moneyCards(['total', 'trend', 'items']) : d.face === 'stats' ? stats() : notes()),
+      ...(moneyPage ? moneyCards(['total', 'trend', 'items']) : d.face === 'stats' ? stats() : notes()),
     );
   }
   draw();

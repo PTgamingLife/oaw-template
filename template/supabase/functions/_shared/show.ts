@@ -44,18 +44,25 @@ async function money(sources: string[]) {
 }
 
 /**
- * Pages of one orb's 顯示介面. A calendar orb that also keeps expenses gets a 記帳 page, so
- * what was recorded can be seen without a second orb.
+ * Pages of one orb's 顯示介面. The face the owner chose is the home page (first). A calendar orb
+ * that also keeps expenses gets a 記帳 page, and a money orb that also has events gets a 行事曆
+ * page, so what was recorded can be seen without a second orb.
  */
 async function tabsOf(orb: Orb, sources: string[]) {
-  if (orb.face !== 'calendar') return [];
-  const record = pieceOf(orb, 'record');
-  let spends = /花費|支出|記帳|開銷|帳/.test(`${record?.text ?? ''}${record?.params?.topic ?? ''}${record?.params?.how ?? ''}`);
-  if (!spends) {
-    const { count } = await db.from(T('records')).select('id', { count: 'exact', head: true }).eq('kind', 'expense').in('source_id', sources);
-    spends = (count ?? 0) > 0;
+  const CAL = { key: 'calendar', label: '行事曆' },
+    MONEY = { key: 'money', label: '記帳' };
+  const has = async (kind: string) => {
+    const { count } = await db.from(T('records')).select('id', { count: 'exact', head: true }).eq('kind', kind).in('source_id', sources);
+    return (count ?? 0) > 0;
+  };
+  if (orb.face === 'calendar') {
+    const record = pieceOf(orb, 'record');
+    const said = /花費|支出|記帳|開銷|帳/.test(`${record?.text ?? ''}${record?.params?.topic ?? ''}${record?.params?.how ?? ''}`);
+    return said || (await has('expense')) ? [CAL, MONEY] : [];
   }
-  return spends ? [{ key: 'calendar', label: '行事曆' }, { key: 'money', label: '記帳' }] : [];
+  // 統計圖表 with a money layout (not the group counting layouts).
+  if (orb.face === 'stats' && !['rank', 'detail'].includes(orb.template)) return (await has('event')) ? [MONEY, CAL] : [];
+  return [];
 }
 
 async function notes(sources: string[]) {
@@ -88,8 +95,8 @@ export async function showData(orb: Orb, owner: string, line: Line, body: any, r
   const sources = orb.targets.map((t) => (t === 'me' ? owner : t));
   const source = orb.targets.find((t) => t !== 'me') ?? owner;
   const head = { slot: orb.slot, name: orb.name, face: orb.face, faceName: FACE_NAME[orb.face], template: orb.template };
+  const tabs = await tabsOf(orb, sources).catch(() => []);
   if (orb.face === 'calendar') {
-    const tabs = await tabsOf(orb, sources).catch(() => []);
     if (body.tab === 'money' && tabs.length) return { ...head, tabs, tab: 'money', money: await money(sources) };
     return { ...head, tabs, tab: 'calendar' };
   }
@@ -118,8 +125,11 @@ export async function showData(orb: Orb, owner: string, line: Line, body: any, r
         };
     }
   }
+  // A money orb's second page is the calendar, which the page draws itself.
+  if (body.tab === 'calendar' && tabs.length) return { ...head, tabs, tab: 'calendar' };
   return {
     ...head,
+    ...(tabs.length ? { tabs, tab: 'money' } : {}),
     subject: piece ? String((piece.params as any).subject) : '',
     canCount: Boolean(piece),
     measures: piece ? (((piece.params as any).measures ?? []) as { name: string; unit: string }[]) : [],
