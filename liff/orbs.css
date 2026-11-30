@@ -212,7 +212,14 @@ body.orbs-mode main{max-width:none;height:100%;padding:0;margin:0}
 #orbs-stage .pico-body{position:relative;border:0;background:none;padding:0;margin:0;width:168px;height:168px;cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent;flex:none}
 /* The pictures share one canvas so the stages keep their real proportions; the small ones are
    shown larger here so the egg and the baby are not lost on the page. */
-#orbs-stage .pico-fig{width:100%;height:100%;transform:scale(var(--s,1));transform-origin:50% 86%}
+/* The enlarged picture and the circling food must never catch a tap meant for an orb above:
+   only the button's own square does. */
+#orbs-stage .pico-fig{width:100%;height:100%;transform:scale(var(--s,1));transform-origin:50% 86%;pointer-events:none}
+#orbs-stage .mascot.pico{pointer-events:none}
+#orbs-stage .pico-body,#orbs-stage .pico-name{pointer-events:auto}
+#orbs-stage .orbs{z-index:2}
+#orbs-stage .doing-title{cursor:pointer;margin:0;list-style-position:inside}
+#orbs-stage details.doing[open] .doing-title{margin-bottom:6px}
 #orbs-stage .pico-body img{width:100%;height:100%;object-fit:contain;max-height:none}
 #orbs-stage .pico-body.glow img{filter:drop-shadow(0 0 14px rgba(255,214,92,.95)) drop-shadow(0 0 30px rgba(255,190,60,.7));animation:pico-glow 1.6s ease-in-out infinite}
 @keyframes pico-glow{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
