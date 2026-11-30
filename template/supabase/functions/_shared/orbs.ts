@@ -21,6 +21,7 @@ import {
 } from './orb-model.ts';
 import { cronAt, cronJobs, organizeTime } from './orb-logic.ts';
 import { DEFAULT_PERSONA } from './persona.ts';
+import { VERSION } from './version.ts';
 import { templateList, templateOrb } from './orb-templates.ts';
 import { PX } from './px.ts';
 import { DIGEST_TIME } from './outward-model.ts';
@@ -58,9 +59,17 @@ export async function sharedPersona(): Promise<string> {
 }
 
 async function saveOrb(orb: Orb) {
+  // The first save under a new version keeps the orb as the older version left it, so a
+  // conversion that went wrong can be undone by hand. One copy per slot and version.
+  const { data: old } = await db.from(T('orbs')).select('data').eq('slot', orb.slot).maybeSingle();
+  if (old?.data && VERSION && old.data.v !== VERSION)
+    await db
+      .from(T('pending'))
+      .upsert({ line_user_id: `orb-backup:${orb.slot}:${String(old.data.v || 'before').slice(0, 20)}`, proposal: old.data, created_at: new Date().toISOString() })
+      .then(() => {}, () => {});
   const { error } = await db
     .from(T('orbs'))
-    .upsert({ slot: orb.slot, data: orb, updated_at: new Date().toISOString() });
+    .upsert({ slot: orb.slot, data: { ...orb, v: VERSION }, updated_at: new Date().toISOString() });
   if (error) throw Error('orb_save_failed');
 }
 
