@@ -31,8 +31,15 @@ export async function showView(h, show, call, slot) {
       return false;
     }
   };
-  if (!(await load())) return;
-  if (d.face === 'calendar') return (await import('./calendar.js')).calendarView(h, show, call);
+  const asked = new URLSearchParams(location.search).get('tab');
+  if (!(await load(['money', 'calendar'].includes(asked) ? { tab: asked } : {}))) return;
+  // An orb can have two pages (行事曆／記帳). The first is its home; each has its own address.
+  const tabs = () =>
+    (d.tabs ?? []).length > 1
+      ? h('nav', { class: 's-tabs', 'aria-label': '頁面' }, d.tabs.map((t, i) => h('a', { href: `?view=show&slot=${slot}${i ? `&tab=${t.key}` : ''}`, ...(t.key === d.tab ? { class: 'on', 'aria-current': 'page' } : {}) }, t.label)))
+      : null;
+  if (d.tab === 'calendar' || (d.face === 'calendar' && d.tab !== 'money')) return (await import('./calendar.js')).calendarView(h, show, call, tabs());
+  const moneyPage = d.face === 'calendar' && d.tab === 'money'; // 記帳 as a calendar orb's second page
 
   const card = (title, side, ...kids) => h('section', { class: 's-card' }, h('h2', {}, title, side ? h('small', {}, side) : null), ...kids.flat(Infinity));
   const empty = (text) => h('p', { class: 's-empty' }, text);
@@ -85,8 +92,15 @@ export async function showView(h, show, call, slot) {
       }
       return out;
     }
+    out.push(...moneyCards(d.template === 'total' ? ['total'] : ['trend']));
+    return out;
+  }
+
+  /** 記帳: this month's total, the last 7 days, and the newest entries. */
+  function moneyCards(which) {
     const m = d.money;
-    if (d.template === 'total') {
+    const out = [];
+    if (which.includes('total')) {
       const colours = ['#5866D6', '#6FC3AD', '#FFC53D', '#F09AB4', '#B8BCD8'];
       out.push(
         card(
@@ -98,23 +112,26 @@ export async function showView(h, show, call, slot) {
                 h('div', { class: 's-split' }, m.parts.map((p, i) => h('i', { style: `width:${(p.amount / Math.max(1, m.total)) * 100}%;background:${colours[i % 5]}` }))),
                 h('div', { class: 's-legend' }, m.parts.map((p, i) => h('div', {}, h('span', {}, h('i', { style: `background:${colours[i % 5]}` }), p.name), h('b', {}, p.amount.toLocaleString('en-US'))))),
               ]
-            : empty('這個月還沒有記帳。在這個對話裡說「午餐 120」，秘書每晚整理後就會出現。'),
+            : empty('這個月還沒有記帳。在這個對話裡說「午餐 120」，秘書每晚整理後就會出現（說「整理」可以馬上整理）。'),
         ),
       );
-      return out;
     }
-    // trend: the last 7 days as bars (drawn to one scale, the largest day = full height)
-    const max = Math.max(1, ...m.days.map((x) => x.amount));
-    const sum = m.days.reduce((n, x) => n + x.amount, 0);
-    out.push(
-      card(
-        '最近 7 天',
-        sum ? `合計 ${twd(sum)}` : '',
-        sum
-          ? h('div', { class: 's-trend', role: 'img', 'aria-label': m.days.map((x) => `${x.day.slice(5)} ${x.amount} 元`).join('、') }, m.days.map((x) => h('div', {}, h('b', {}, x.amount ? String(x.amount) : ''), h('i', { style: `height:${(x.amount / max) * 100}%` }), h('span', {}, x.day.slice(8)))))
-          : empty('最近 7 天沒有金額紀錄。'),
-      ),
-    );
+    if (which.includes('trend')) {
+      // the last 7 days as bars (drawn to one scale, the largest day = full height)
+      const max = Math.max(1, ...m.days.map((x) => x.amount));
+      const sum = m.days.reduce((n, x) => n + x.amount, 0);
+      out.push(
+        card(
+          '最近 7 天',
+          sum ? `合計 ${twd(sum)}` : '',
+          sum
+            ? h('div', { class: 's-trend', role: 'img', 'aria-label': m.days.map((x) => `${x.day.slice(5)} ${x.amount} 元`).join('、') }, m.days.map((x) => h('div', {}, h('b', {}, x.amount ? String(x.amount) : ''), h('i', { style: `height:${(x.amount / max) * 100}%` }), h('span', {}, x.day.slice(8)))))
+            : empty('最近 7 天沒有金額紀錄。'),
+        ),
+      );
+    }
+    if (which.includes('items') && (m.items ?? []).length)
+      out.push(card('明細', `最近 ${m.items.length} 筆`, h('ul', { class: 's-list' }, m.items.map((x) => h('li', {}, `${x.title} ${twd(x.amount)}`, h('small', {}, (x.day ?? '').slice(5).replace('-', '/')))))));
     return out;
   }
 
@@ -154,8 +171,9 @@ export async function showView(h, show, call, slot) {
 
   function draw() {
     stage.replaceChildren(
-      h('div', { class: 's-top' }, h('a', { class: 's-back', href: '?view=orbs', 'aria-label': '打開秘書' }, '←'), h('h1', {}, d.name), h('span', {}, d.faceName)),
-      ...(d.face === 'stats' ? stats() : notes()),
+      h('div', { class: 's-top' }, h('a', { class: 's-back', href: '?view=orbs', 'aria-label': '打開秘書' }, '←'), h('h1', {}, d.name), h('span', {}, moneyPage ? '記帳' : d.faceName)),
+      ...[tabs()].filter(Boolean),
+      ...(moneyPage ? moneyCards(['total', 'trend', 'items']) : d.face === 'stats' ? stats() : notes()),
     );
   }
   draw();
