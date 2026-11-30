@@ -13,6 +13,11 @@ import { STUDY_COMMAND, cleanMaterial, minDays } from './study-model.ts';
 import { studyCreate } from './study.ts';
 import { DIVINE_COMMAND } from './divine.ts';
 import { env } from './store.ts';
+import { reviewPostback, reviewText } from './review.ts';
+import { studyPostback } from './study.ts';
+
+/** Owner buttons handled by the flows in this file's care: 學習 and 回顧. */
+export const ownerPostback = async (data: string) => (await studyPostback(data)) ?? (await reviewPostback(data));
 
 type Line = { reply: (token: string, m: unknown[]) => Promise<unknown>; push: (to: string, m: unknown[]) => Promise<unknown> };
 const WAIT = 'study:wait',
@@ -68,6 +73,7 @@ export async function ownerFile(message: any, token: string) {
 /** Owner text that belongs to these flows. Returns false when the text is something else. */
 export async function ownerCommand(text: string, replyToken: string, owner: string, line: Line, token: string) {
   const reply = (...m: unknown[]) => line.reply(replyToken, m);
+  if (await reviewText(text, replyToken, owner, line, String(Date.now()))) return true;
   if (text === FIT_GO) return fitRun(replyToken, owner, line);
   if (text === DIVINE_COMMAND) {
     // Without the piece the word is an ordinary message.

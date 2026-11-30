@@ -57,7 +57,10 @@ export async function updateNotice(owner: string, line: Line) {
   if (!newer(latest, VERSION)) return 'current';
   // What this release touches in this owner's own orbs (fixed rules, no AI). Aprico keeps the
   // answer so its update page can warn before updating; it holds no words the owner wrote.
-  const list: Affected[] = affected(cleanImpacts(status.latestImpacts), await loadOrbs().catch(() => []));
+  // `impactsSince` holds every impact on record with its version: only those after this app's
+  // own version apply, so a version that was skipped is not left out.
+  const since = Array.isArray(status.impactsSince) ? status.impactsSince.filter((i: any) => newer(String(i?.since ?? ''), VERSION)) : status.latestImpacts;
+  const list: Affected[] = affected(cleanImpacts(since), await loadOrbs().catch(() => []));
   await tellAprico(latest, list).catch(() => {});
   const key = 'notice:update';
   const { data } = await db.from(T('pending')).select('proposal').eq('line_user_id', key).maybeSingle();

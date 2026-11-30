@@ -68,12 +68,14 @@ export type CronJob = { name: string; cron: string };
  * questions on, the organise run waits for the answers (it runs right after the last one,
  * and this job is the fallback when the owner does not answer).
  */
-export function cronJobs(orbs: Orb[], daily: Daily | null = null): CronJob[] {
+export function cronJobs(orbs: Orb[], daily: Daily | null = null, reviewTime = ''): CronJob[] {
   const night = daily?.night.on ? daily.night.time : '';
   const jobs: CronJob[] = [
     // 每日關心's evening questions come first when they are on; else the owner's time, else 20:55.
     { name: 'digest', cron: cronAt(night ? addMinutes(night, NIGHT_WAIT_MINUTES) : organizeTime(orbs) || '20:55') },
   ];
+  // 回顧: looked at every day at its time; it only goes out when one is due.
+  if (reviewTime) jobs.push({ name: 'review', cron: cronAt(reviewTime) });
   if (daily?.morning.on) jobs.push({ name: 'morning', cron: cronAt(daily.morning.time) });
   if (night) jobs.push({ name: 'night', cron: cronAt(night) });
   for (const o of orbs.filter((o) => o.on))
