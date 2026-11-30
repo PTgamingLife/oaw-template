@@ -8,6 +8,7 @@ import { fitPurge } from '../_shared/fit.ts';
 import { lineClient, statelessToken } from '../_shared/line.ts';
 import { digestCard, digestKey, digestRows, mergeDigests } from '../_shared/digest.ts';
 import { aprDigest, fmt } from '../_shared/groups.ts';
+import { digestMemory, keepFacts } from '../_shared/memory.ts';
 import { sha256Hex } from '../_shared/logic.ts';
 import { noticeCard, quotaCard } from '../_shared/onboarding.ts';
 import { autoSend } from '../_shared/links.ts';
@@ -69,6 +70,7 @@ async function organise(owner: string, line: ReturnType<typeof lineClient>) {
       String(pieceOf(orb, 'record')?.params?.topic ?? ''),
       // 整理分類: the owner's wish for how things are sorted.
       String(pieceOf(orb, 'record')?.params?.how ?? ''),
+      await digestMemory(src === owner),
     );
     if (status === 402) {
       if (await onceToday('quota'))
@@ -82,6 +84,8 @@ async function organise(owner: string, line: ReturnType<typeof lineClient>) {
     const rows = digestRows(digest, src);
     await saveRecords(rows);
     await markProcessed(msgs.map((m) => m.id));
+    const ask = await keepFacts(digest).catch(() => null);
+    if (ask) await line.push(owner, [ask]).catch(() => {});
     count += msgs.length;
     records += rows.length;
     // A chat whose orb has its own 定時推播 announces itself; the others go on tonight's card.

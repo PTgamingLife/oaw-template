@@ -3,6 +3,7 @@ import { SHAPES, paintCells } from './menu-shapes.js';
 import { confirmView, securityMessage, securitySection, withPin } from './security.js';
 import { voiceCard } from './voice.js';
 import { dailyCard } from './daily.js';
+import { memoryCard } from './memory.js';
 import { isPage } from './page-model.js';
 
 const app = document.getElementById('app');
@@ -250,6 +251,7 @@ async function settingsView() {
             h('button', { class: 'btn', type: 'button', disabled: '' }, '開通中'),
           ),
           calendarCard(),
+          memoryCard(h, call, securityMessage),
           dailyCard(h, call, securityMessage),
           voiceCard(h, call, securityMessage),
           await versionCard(data),
