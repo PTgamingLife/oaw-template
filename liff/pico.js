@@ -8,8 +8,8 @@ const pic = (name) => `assets/pico/${name}.webp`;
 const SCALE = [1.9, 1.65, 1.3, 1.12, 1];
 const EMPTY = { name: '皮可', stage: 0, image: 'egg', floatTalk: 0, floatRev: 0, bar: { talk: 0, rev: 0 }, ready: false, grown: false };
 
-/** The egg shows more of what is inside as it gets closer to hatching. */
-export const eggLook = (bar) => (Math.min(bar.talk, bar.rev) >= 1 ? 'egg-peek' : bar.talk >= 0.5 || bar.rev >= 1 ? 'egg-peek-half' : 'egg');
+/** The egg always shows the pair of eyes looking out, from the first day. */
+export const eggLook = () => 'egg-peek';
 /** How many small orbs and bolts to draw (a handful stands for many). */
 export const floaters = (p) => ({ orbs: Math.min(10, Math.ceil(p.floatTalk / 3)), bolts: Math.min(4, p.floatRev) });
 
