@@ -286,7 +286,7 @@ export async function orbsView(h, show, call) {
       placed: (t) => (draft(cur.slot, null), board(state.orbs.find((x) => x.slot === cur.slot)), notice(`「${t.name}」放好了`, (cur.targets.length ? '' : '請先在上面選「對話對象」。') + '看過之後按右上角「確認」就能啟動；想改哪一片，點它按「設定」。')),
       add: (type) => {
         if (type === 'command' && cur.pieces.some((p) => p.type === 'command'))
-          return notice('每顆光球只能有一個「指令」', '一顆光球只需要一個暗號，所以只能放一片「指令」拼圖。');
+          return notice('每顆光球只能有一個「指令」', '一顆光球只需要一個指令的字，所以只能放一片「指令」拼圖。');
         if (cur.pieces.length >= 12) return notice('拼圖太多了', '一顆光球最多放 12 片拼圖。');
         const n = cur.pieces.length;
         addPiece(type, '', 0.22 + (n % 3) * 0.28, 0.2 + (Math.floor(n / 3) % 3) * 0.3);

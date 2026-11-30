@@ -12,7 +12,7 @@ test('the five steps are written from the settings; only limits the owner set ar
   assert.deepEqual(steps[0].lines, ['你說「行事曆」的時候', '每天 21:00', '每天 07:00', '每晚 9 點（整理）']);
   assert.deepEqual(steps[1].lines, ['對話裡和「行程」有關的內容']);
   assert.deepEqual(steps[2].lines, ['整理成行程、記帳、待辦、生活四類']);
-  assert.deepEqual(steps[3].lines, ['21:00 傳接下來 7 天的行程到個人對話', '07:00 傳今天的行程到個人對話', '暗號的回覆出現在說暗號的那個對話', 'LINE 選單按鈕打開「行事曆」頁']);
+  assert.deepEqual(steps[3].lines, ['21:00 傳接下來 7 天的行程到個人對話', '07:00 傳今天的行程到個人對話', '指令的回覆出現在說指令的那個對話', 'LINE 選單按鈕打開「行事曆」頁']);
   assert.deepEqual(steps[4].lines, ['用在：個人對話', '只記「行程」，其他不記', '依你寫的秘書性格說話']);
   // No daily caps, no "data is kept apart": the system's own limits are not shown.
   assert.doesNotMatch(JSON.stringify(steps), /上限|最多|30 次|60 次/);

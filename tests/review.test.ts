@@ -41,8 +41,8 @@ test('the look back counts what each orb did and proposes dropping a reminder th
   const orbs = defaultOrbs(); // orb 1: 記錄整理, 指令, push 21:00 (id 4), push 07:00 today (id 5)
   const counts = { [K.sent(1, 4)]: 6, [K.quiet(1, 4)]: 1, [K.quiet(1, 5)]: 7, [K.cue(1)]: 0 };
   const look = lookBack(orbs, counts, { me: 12 }, 7);
-  assert.deepEqual(look.lines, ['光球 1：記下並整理 12 筆、提醒送出 6 次、暗號用了 0 次']);
-  assert.deepEqual(look.findings, ['光球 1的 07:00 提醒這段時間都沒有內容可以送。', '光球 1的暗號這段時間沒有用過。']);
+  assert.deepEqual(look.lines, ['光球 1：記下並整理 12 筆、提醒送出 6 次、指令用了 0 次']);
+  assert.deepEqual(look.findings, ['光球 1的 07:00 提醒這段時間都沒有內容可以送。', '光球 1的指令這段時間沒有用過。']);
   assert.deepEqual(look.proposals, [{ kind: 'drop', slot: 1, piece: 5, text: '拿掉光球 1的 07:00「定時提醒」' }]);
   // Applying it removes exactly that piece and its links; the orb stays lit.
   const next = applyProposal(orbs, look.proposals[0])!;

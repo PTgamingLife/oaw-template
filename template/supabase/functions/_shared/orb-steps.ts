@@ -50,7 +50,7 @@ export function orbSteps(orb: Orb, where: (target: string) => string, persona = 
   ];
   const out = [
     ...push.map((p) => `${p.params.time} 傳${p.params.say ? `這句話：「${p.params.say}」` : p.params.day ? `${p.params.day === 'tomorrow' ? '明天' : '今天'}的行程` : (SHOW[p.params.show] ?? '整理')}到${places.join('、') || '這個對話'}`),
-    ...(cmd.length ? ['暗號的回覆出現在說暗號的那個對話'] : []),
+    ...(cmd.length ? ['指令的回覆出現在說指令的那個對話'] : []),
     ...(orb.face ? [`LINE 選單按鈕打開「${FACE_NAME[orb.face]}」頁`] : []),
     ...stats.filter((p) => p.params.close).map(() => '統計截止時，結果私訊給你'),
     ...(announce ? [`公告發到${groups.join('、') || '群組'}`] : []),
@@ -86,7 +86,7 @@ export function orbHints(orb: Orb, organizeAt = ''): Hint[] {
   const out: Hint[] = [];
   const reads = push.some((p) => !p.params.say);
   if (rec.length && !has('command') && !reads && !orb.face)
-    out.push({ code: 'no_view', ask: '記下來的內容，你想怎麼看？現在沒有暗號、提醒或顯示介面可以看到它。', example: '例如：說「行程」就給我看', add: 'command' });
+    out.push({ code: 'no_view', ask: '記下來的內容，你想怎麼看？現在沒有指令、提醒或顯示介面可以看到它。', example: '例如：說「行程」就給我看', add: 'command' });
   if (rec.some((p) => p.params.as === 'calendar' || /行程|日程|約/.test(String(p.params.topic))) && !reads)
     out.push({ code: 'no_remind', ask: '要不要在固定時間提醒你記下的行程？', example: '例如：每天早上七點提醒我今天的行程', add: 'push' });
   for (const p of stats)
