@@ -72,7 +72,8 @@ export function cleanParams(type: PieceType, p: any): Record<string, unknown> | 
     case 'organize':
       // how: the owner's wish for sorting, passed to the nightly run (it still files things
       // as events, expenses, todos and life notes).
-      return { as: pick(p.as, VIEWS, 'summary'), how: str(p.how, 80) };
+      // time: when the nightly run starts ('' = the usual time, just before 21:00).
+      return { as: pick(p.as, VIEWS, 'summary'), how: str(p.how, 80), time: hhmm(p.time) };
     case 'command': {
       // The owner's cue: the word alone shows this orb's page; the word followed by a
       // request hands that request to the AI.
@@ -279,7 +280,7 @@ export function explainPiece(p: Piece, orb: Pick<Orb, 'target' | 'face'>): strin
     case 'record':
       return v.topic ? `只記下和「${v.topic}」有關的內容。` : '記下這個對話裡的所有文字訊息。';
     case 'organize':
-      return `每晚 9 點整理成行程、記帳、待辦、生活四類${v.how ? `，並參考你的分類方式「${v.how}」` : ''}。`;
+      return `每晚 ${v.time || '9 點'}整理成行程、記帳、待辦、生活四類${v.how ? `，並參考你的分類方式「${v.how}」` : ''}。`;
     case 'command':
       return `只說「${v.word}」會顯示這顆光球的介面；「${v.word}」後面接問題，AI 會回答（還不能代你新增或修改資料）。`;
     case 'push':

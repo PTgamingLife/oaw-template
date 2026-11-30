@@ -165,7 +165,6 @@ export async function orbsView(h, show, call) {
         b.addEventListener('click', () => !held() && board(o));
         orbBox.append(b);
       });
-    orbBox.append(fourthOrb(h, state, notice)); // 領航者版: the owner's 事業官方帳號
     const img = h('img', { alt: 'AI 秘書', src: 'assets/secretary.png' });
     // Expression clips (transparent animated WebP) play over the still picture; moods that
     // have no clip yet use a small CSS move instead.
@@ -215,7 +214,7 @@ export async function orbsView(h, show, call) {
             h('div', { class: 'cell' }, '打開秘書'),
             state.buttons.map((w) => h('div', { class: 'cell' + (w ? '' : ' empty') }, w || '未設定介面')),
           ),
-          h('div', { class: 'tools' }, state.plan === 'navigator' ? design : menuBtn, more),
+          h('div', { class: 'tools' }, state.plan === 'navigator' ? design : menuBtn, more, fourthOrb(h, state, notice)), // 事業帳號: kept out of the sky
         ),
       ),
     );

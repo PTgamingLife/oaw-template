@@ -48,6 +48,18 @@ export function cronAt(hhmm: string) {
   return `${m} ${(h + 16) % 24} * * *`;
 }
 
+/**
+ * When the nightly organise run starts. The run is one for the whole account, so when several
+ * lit orbs name a time the earliest wins; '' when none does (the usual 20:55).
+ */
+export const organizeTime = (orbs: Orb[]) =>
+  orbs
+    .filter((o) => o.on)
+    .flatMap((o) => o.pieces)
+    .filter((p) => p.type === 'organize' && p.params?.time)
+    .map((p) => String(p.params!.time))
+    .sort()[0] ?? '';
+
 export type CronJob = { name: string; cron: string };
 /**
  * Jobs for the lit orbs: the nightly organise run (20:55), one per 定時提醒 piece, and
@@ -59,7 +71,8 @@ export type CronJob = { name: string; cron: string };
 export function cronJobs(orbs: Orb[], daily: Daily | null = null): CronJob[] {
   const night = daily?.night.on ? daily.night.time : '';
   const jobs: CronJob[] = [
-    { name: 'digest', cron: cronAt(night ? addMinutes(night, NIGHT_WAIT_MINUTES) : '20:55') },
+    // 每日關心's evening questions come first when they are on; else the owner's time, else 20:55.
+    { name: 'digest', cron: cronAt(night ? addMinutes(night, NIGHT_WAIT_MINUTES) : organizeTime(orbs) || '20:55') },
   ];
   if (daily?.morning.on) jobs.push({ name: 'morning', cron: cronAt(daily.morning.time) });
   if (night) jobs.push({ name: 'night', cron: cronAt(night) });

@@ -19,7 +19,7 @@ import {
   type Issue,
   type Orb,
 } from './orb-model.ts';
-import { cronAt, cronJobs } from './orb-logic.ts';
+import { cronAt, cronJobs, organizeTime } from './orb-logic.ts';
 import { DEFAULT_PERSONA } from './persona.ts';
 import { templateList, templateOrb } from './orb-templates.ts';
 import { PX } from './px.ts';
@@ -227,5 +227,9 @@ export async function orbAction(action: string, body: any, requestId: string) {
   // `proposal`: pieces the AI suggests adding or removing; shown to the owner, applied only on agreement.
   // `does`: what each piece will really do, written from its settings (not the AI's wording).
   const does = orb.pieces.map((p) => ({ id: p.id, text: explainPiece(p, orb) }));
+  // An evening reminder that goes out before the organise run cannot include what was said today.
+  const runsAt = organizeTime(orbs);
+  const early = runsAt && orb.pieces.some((p) => p.type === 'push' && p.params && !p.params.say && String(p.params.time) >= '12:00' && String(p.params.time) < runsAt);
+  if (early && !issues.length) note = `${note}${note ? '\n' : ''}提醒：整理在 ${runsAt} 才開始，比這顆光球晚上的提醒晚，所以那則提醒不會包含當天才說的內容。`.slice(0, 400);
   return { ...(await view(orbs)), issues, note, ready: !issues.length, proposal: plan, does };
 }

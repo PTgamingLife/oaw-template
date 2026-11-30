@@ -342,3 +342,22 @@ test('the same reminder on two orbs reaches a conversation once', async () => {
   assert.equal(pushTwin(orbs, first, first.pieces[4], 'me'), false); // the earlier one always sends
   assert.equal(pushTwin([{ ...first, on: false }, second], second, morning, 'me'), false); // a dark orb sends nothing
 });
+
+test('the nightly organise run starts when the owner says; the earliest lit orb wins', async () => {
+  const { cronJobs, organizeTime } = await import('../template/supabase/functions/_shared/orb-logic.ts');
+  assert.deepEqual(cleanParams('organize', { as: 'calendar', time: '23:00' }), { as: 'calendar', how: '', time: '23:00' });
+  assert.equal(cleanParams('organize', { time: 'late' })!.time, '');
+  const withTime = (slot: number, time: string, on = true) => ({
+    ...defaultOrbs()[0],
+    slot,
+    on,
+    pieces: [{ id: 1, type: 'organize' as const, text: 'x', x: 0.5, y: 0.5, params: cleanParams('organize', { time }) }],
+  });
+  assert.equal(organizeTime(defaultOrbs()), '');
+  assert.equal(cronJobs(defaultOrbs())[0].cron, '55 12 * * *'); // 20:55 Taipei, as before
+  const orbs = [withTime(1, '23:00'), withTime(2, '22:30'), withTime(3, '19:00', false)];
+  assert.equal(organizeTime(orbs), '22:30'); // a dark orb does not count
+  assert.deepEqual(cronJobs(orbs)[0], { name: 'digest', cron: '30 14 * * *' });
+  const { explainPiece } = await import('../template/supabase/functions/_shared/orb-model.ts');
+  assert.match(explainPiece(orbs[0].pieces[0], orbs[0]), /^每晚 23:00整理成/);
+});
