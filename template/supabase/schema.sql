@@ -344,3 +344,5 @@ grant execute on function public.__px___bump(text) to service_role;
 alter table public.__px___owner add column if not exists review jsonb;
 -- 煩惱獸 皮可: the mascot that grows with use { name, stage, talk, rev, floatTalk, floatRev, through, revSeen }.
 alter table public.__px___owner add column if not exists pico jsonb;
+-- 記憶: lasting facts in four topics (主人 plus three the owner names) { topics, items, asks, seq }.
+alter table public.__px___owner add column if not exists memory jsonb;

@@ -315,10 +315,11 @@ export function doesList(h, orb, real = {}) {
 export function doingCard(h, orbs, targetName, real) {
   const lit = orbs.filter((o) => o.on && o.pieces.length);
   if (!lit.length) return null;
+  // Folded by default: the list is long, and the orbs and the mascot come first.
   return h(
-    'div',
+    'details',
     { class: 'doing' },
-    h('p', { class: 'doing-title' }, '目前開啟的功能'),
+    h('summary', { class: 'doing-title' }, `目前開啟的功能（${lit.length} 顆光球）`),
     lit.map((o) => h('div', { class: 'doing-orb' }, h('b', {}, `${o.name}・${targetName(o) || '未指定對話'}`), doesList(h, o, real?.[o.slot]))),
   );
 }

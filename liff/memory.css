@@ -1,0 +1,11 @@
+/* 記憶 (更多設定) */
+.memory-topics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.memory-topics input { padding: 9px 10px; border: 1px solid #c9cef2; border-radius: 12px; font-size: 15px; min-width: 0; }
+.memory-ask { border-top: 1px solid #e6e8f7; padding: 10px 0; }
+.memory-ask p { margin: 0 0 4px; }
+.memory-btns { display: flex; gap: 8px; }
+.memory-btns .btn { flex: 1; }
+.memory-slot { border-top: 1px solid #e6e8f7; padding: 10px 0; }
+.memory-slot summary { font-weight: 700; cursor: pointer; }
+.memory-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 6px 0; font-size: 14px; }
+.memory-del { border: 0; background: none; color: #9aa0c3; font-size: 15px; padding: 2px 8px; cursor: pointer; }

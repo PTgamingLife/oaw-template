@@ -19,6 +19,7 @@ import { healthAction } from '../_shared/health-api.ts';
 import { privateSecretary, guardOwner, pinStatus, setPin, verifyPin } from '../_shared/guard.ts';
 import { applyProposal } from '../_shared/owner-settings.ts';
 import { groupAction } from '../_shared/groups.ts';
+import { memoryAction } from '../_shared/memory.ts';
 import { loadOrbs, orbAction } from '../_shared/orbs.ts';
 import { showData } from '../_shared/show.ts';
 import { orbMenu } from '../_shared/orb-model.ts';
@@ -367,6 +368,11 @@ Deno.serve(async (req) => {
         await db.from(T('owner')).update({ ics_token: token }).eq('id', 1);
       }
       return respond(icsLinks(`${Deno.env.get('SUPABASE_URL')}/functions/v1/${PX}-api?ics=${token}`));
+    }
+    if (['memory_get', 'memory_topics', 'memory_forget', 'memory_answer'].includes(body.action)) {
+      if (!isOwner) return respond({ error: 'owner_only' }, 403);
+      await guardOwner(user.sub, body.action !== 'memory_get');
+      return respond(await memoryAction(body.action, body));
     }
     if (['group_list', 'group_save', 'group_unbind'].includes(body.action)) {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);

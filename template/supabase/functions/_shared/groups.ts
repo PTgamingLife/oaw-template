@@ -3,6 +3,7 @@
 // word (「小秘 整理／行程／記下：…／問題」). Group replies use the reply token (no push quota);
 // AI use is billed to the owner's subscription and capped per group per day.
 import { digestCard, digestRows } from './digest.ts';
+import { digestMemory, keepFacts, recall } from './memory.ts';
 import {
   announcementCard,
   cleanWake,
@@ -94,14 +95,14 @@ async function compose(mode: 'polish' | 'write' | 'ask', requestId: string, extr
   return { status: res?.status ?? 503, text: typeof data?.text === 'string' ? data.text : '' };
 }
 
-export async function aprDigest(requestId: string, messages: unknown[], focus = '', sort = '') {
+export async function aprDigest(requestId: string, messages: unknown[], focus = '', sort = '', memory?: object) {
   const base = env('APRICO_URL'),
     key = await apricoKey();
   if (!base || !key) return { status: 503, digest: null };
   const res = await fetch(`${base}/digest`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ requestId, messages, ...(focus ? { focus } : {}), ...(sort ? { sort } : {}) }),
+    body: JSON.stringify({ requestId, messages, ...(focus ? { focus } : {}), ...(sort ? { sort } : {}), ...(memory ? { memory } : {}) }),
     signal: AbortSignal.timeout(60000),
   }).catch(() => null);
   return { status: res?.status ?? 503, digest: res?.ok ? await res.json().catch(() => null) : null };
@@ -239,10 +240,14 @@ async function runCall(
       `${cmd.kind}-${rid}`,
       msgs.map((m) => ({ at: fmt(m.sent_at), who: m.is_owner ? 'owner' : 'friend', text: m.text })),
       focus,
+      '',
+      await digestMemory(groupId === owner),
     );
     if (status === 402) return void (await quotaOut());
     if (!digest) return void (await reply(noticeCard(title, '暫時無法處理，請稍後再試。')));
     await saveRecords(digestRows(digest, groupId));
+    const ask = owner ? await keepFacts(digest).catch(() => null) : null;
+    if (ask) await line.push(owner, [ask]).catch(() => {});
     if (cmd.kind === 'digest') await markProcessed(msgs.map((m) => m.id));
     const card = digestCard(digest, '', cmd.kind === 'digest' ? '🧾 整理' : '📝 已記下');
     return void (await reply(
@@ -270,7 +275,8 @@ async function runCall(
   const events = (await upcomingEvents(groupId, 14)).slice(0, 20);
   const { status, text: answer } = await compose('ask', `ask-${rid}`, {
     text: cmd.text,
-    lines,
+    // 記憶 reaches the AI only in the owner's own chat, never in a group.
+    lines: groupId === owner && userId === owner ? [...(await recall()), ...lines] : lines,
     events,
     ...(style.persona ? { persona: style.persona.slice(0, 800) } : {}),
     ...(style.brief ? { brief: true } : {}),
