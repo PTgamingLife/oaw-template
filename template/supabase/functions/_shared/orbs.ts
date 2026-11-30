@@ -120,6 +120,8 @@ async function askOrb(orb: Orb, answers: Record<string, unknown>, request: strin
       requestId,
       // This app waits long enough (below) for the model that thinks first.
       patient: true,
+      // 記錄 and 整理分類 are one piece here.
+      merged: true,
       // No conversation chosen yet: treat it as a group so group-only pieces can be proposed.
       target: !hasGroup(orb) && orb.targets.length ? 'me' : orb.targets.includes('me') ? 'both' : 'group',
       // 顯示介面: the AI picks one layout from this face's list (never anything else).

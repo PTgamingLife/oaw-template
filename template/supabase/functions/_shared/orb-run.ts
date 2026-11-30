@@ -7,6 +7,7 @@ import { FACE_NAME, type Orb, type Piece } from './orb-model.ts';
 import { personaFor } from './persona.ts';
 import { studyJob } from './study.ts';
 import { eventsCard } from './event-card.ts';
+import { dailyCap } from './caps.ts';
 import { noticeCard, quotaCard } from './onboarding.ts';
 import { apricoKey, countToday, db, env, onceToday, saveMessage, T } from './store.ts';
 
@@ -148,7 +149,7 @@ export async function orbText(
   const stats = orb.target === 'me' ? null : pieceOf(orb, 'stats'),
     answer = pieceOf(orb, 'answer');
   const tally = async () => {
-    if ((await countToday(`tally:${sourceId}`, 20)) < 0)
+    if ((await countToday(`tally:${sourceId}`, await dailyCap(20))) < 0)
       return void (await reply(noticeCard('🧾 統計', '今天統計的次數已達上限，明天再試。')));
     const card = await runTally(stats!, sourceId, line, `tally-${rid}`);
     if (card === 'quota') {
@@ -183,14 +184,17 @@ export async function orbText(
     await tally();
     return true;
   }
+  // The cap is only looked up when a cue was really said (it asks Aprico which plan this is).
+  const said = text.replace(/^[@＠]/, '');
   for (const { c } of cues)
-    if (await callWord(event, line, owner, sourceId, String(c.params!.word), 30, focus, style)) return true;
+    if (said.startsWith(String(c.params!.word)) && (await callWord(event, line, owner, sourceId, String(c.params!.word), await dailyCap(30), focus, style)))
+      return true;
   // 回答: every message gets a reply (short unless a question was asked). Capped per day.
   if (answer) {
     // Keep the line first (also in the 1:1 chat, whose usual save is skipped once we answer).
     if (pieceOf(orb, 'record') || stats)
       await saveMessage(sourceId, userId === owner, event.message.text, userId);
-    if (await answerAll(event, line, owner, sourceId, 60, { ...style, brief: true })) return true;
+    if (await answerAll(event, line, owner, sourceId, await dailyCap(60), { ...style, brief: true })) return true;
   }
   // Groups: keep the line when this orb records or counts. (The 1:1 chat saves in the webhook.)
   if (orb.target !== 'me' && (pieceOf(orb, 'record') || stats))

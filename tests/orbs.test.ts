@@ -66,7 +66,7 @@ test('orbs from the page are validated: unknown groups, bad pieces and links are
 test('local checks: target, data source, pieces that fit none of the conversations', () => {
   const orbs = defaultOrbs();
   // Two orbs may serve the same conversation: that is no longer an issue.
-  const two = cleanOrb({ target: 'me', pieces: [{ id: 1, type: 'organize', text: '' }] }, 2, []);
+  const two = cleanOrb({ target: 'me', pieces: [{ id: 1, type: 'push', text: '', params: { time: '08:00', day: 'today' } }] }, 2, []);
   const codes = localIssues(two, orbs).map((i) => i.code);
   assert.deepEqual(codes, ['no_text', 'no_source']);
   const stats = cleanOrb({ target: 'me', pieces: [{ id: 1, type: 'stats', text: '統計便當' }] }, 3, []);
@@ -166,7 +166,7 @@ test('顯示介面: one face per orb, layouts limited to the list, old orbs upgr
     groups,
   );
   assert.equal(old.face, 'calendar');
-  assert.deepEqual(old.pieces.map((p) => p.type), ['organize', 'push', 'command']);
+  assert.deepEqual(old.pieces.map((p) => p.type), ['record', 'push', 'command']);
   assert.deepEqual(old.pieces[1].params, { time: '07:00', show: 'calendar', day: 'today', say: '' });
   assert.equal(old.pieces[2].params?.word, '小秘');
 });
@@ -198,7 +198,7 @@ test('AI proposals are limited to what the orb may hold, and applying one never 
   assert.deepEqual(plan, { face: '', drop: [5], suggest: [{ type: 'push', text: '每天 08:00 提醒我待辦' }] });
   const next = applyPlan(mine, plan);
   assert.equal(next.on, false);
-  assert.deepEqual(next.pieces.map((p) => p.id), [1, 2, 3, 4, 6]);
+  assert.deepEqual(next.pieces.map((p) => p.id), [1, 3, 4, 6]);
   assert.equal(next.pieces.at(-1)?.params, null); // still has to pass 確認
   assert.ok(next.links.every(([a, b]) => a !== 5 && b !== 5));
   assert.deepEqual(next.links.at(-1), [4, 6]);
@@ -218,7 +218,7 @@ test('what a piece really does is written from its settings, and measures are ad
   const orb = { target: 'C1', face: 'stats' as const };
   assert.match(explainPiece(piece('push', { time: '08:00', say: '記得喝水' }), orb), /每天 08:00 傳這句話：「記得喝水」/);
   assert.match(explainPiece(piece('push', { time: '07:00', day: 'today' }), orb), /今天的行程/);
-  assert.match(explainPiece(piece('organize', { how: '依客戶分類' }), orb), /四類，並參考你的分類方式「依客戶分類」/);
+  assert.match(explainPiece(piece('record', { topic: '客戶', how: '依客戶分類', time: '22:30' }), orb), /只記下和「客戶」有關的內容，每晚 22:30整理成行程、記帳、待辦、生活四類，並參考你的分類方式「依客戶分類」/);
   const stats = piece('stats', { subject: '飲食', measures: [{ name: '熱量', unit: 'kcal' }, { name: '', unit: 'g' }, { name: '蛋白質', unit: 'g' }], dedupe: 'sum' });
   assert.deepEqual(stats.params?.measures, [{ name: '熱量', unit: 'kcal' }, { name: '蛋白質', unit: 'g' }]);
   assert.match(explainPiece(stats, orb), /由 AI 估算每一筆的熱量（kcal）、蛋白質（g）.*會加總.*僅供參考/);
@@ -339,19 +339,19 @@ test('the same reminder on two orbs reaches a conversation once', async () => {
   assert.equal(pushTwin(orbs, second, morning, 'me'), true);
   assert.equal(pushTwin(orbs, second, morning, 'C1'), false); // the first orb does not serve that group
   assert.equal(pushTwin(orbs, second, evening, 'me'), false);
-  assert.equal(pushTwin(orbs, first, first.pieces[4], 'me'), false); // the earlier one always sends
+  assert.equal(pushTwin(orbs, first, first.pieces[3], 'me'), false); // the earlier one always sends
   assert.equal(pushTwin([{ ...first, on: false }, second], second, morning, 'me'), false); // a dark orb sends nothing
 });
 
 test('the nightly organise run starts when the owner says; the earliest lit orb wins', async () => {
   const { cronJobs, organizeTime } = await import('../template/supabase/functions/_shared/orb-logic.ts');
-  assert.deepEqual(cleanParams('organize', { as: 'calendar', time: '23:00' }), { as: 'calendar', how: '', time: '23:00' });
-  assert.equal(cleanParams('organize', { time: 'late' })!.time, '');
+  assert.deepEqual(cleanParams('record', { as: 'calendar', time: '23:00' }), { topic: '', as: 'calendar', how: '', time: '23:00' });
+  assert.equal(cleanParams('record', { time: 'late' })!.time, '');
   const withTime = (slot: number, time: string, on = true) => ({
     ...defaultOrbs()[0],
     slot,
     on,
-    pieces: [{ id: 1, type: 'organize' as const, text: 'x', x: 0.5, y: 0.5, params: cleanParams('organize', { time }) }],
+    pieces: [{ id: 1, type: 'record' as const, text: 'x', x: 0.5, y: 0.5, params: cleanParams('record', { time }) }],
   });
   assert.equal(organizeTime(defaultOrbs()), '');
   assert.equal(cronJobs(defaultOrbs())[0].cron, '55 12 * * *'); // 20:55 Taipei, as before
@@ -359,29 +359,76 @@ test('the nightly organise run starts when the owner says; the earliest lit orb 
   assert.equal(organizeTime(orbs), '22:30'); // a dark orb does not count
   assert.deepEqual(cronJobs(orbs)[0], { name: 'digest', cron: '30 14 * * *' });
   const { explainPiece } = await import('../template/supabase/functions/_shared/orb-model.ts');
-  assert.match(explainPiece(orbs[0].pieces[0], orbs[0]), /^每晚 23:00整理成/);
+  assert.match(explainPiece(orbs[0].pieces[0], orbs[0]), /每晚 23:00整理成/);
 });
 
 test('update impact: a release names what it touches; only this owner\'s orbs and pieces are listed', async () => {
   const { cleanImpacts, affected, impactLines, impactReport } = await import('../template/supabase/functions/_shared/update-impact.ts');
   const impacts = cleanImpacts([
-    { id: 'merge-record-organize', effect: 'convert', text: '「記錄」和「整理分類」會合併成「記錄整理」，功能不變', match: { allPieces: ['record', 'organize'] } },
+    { id: 'record-and-command', effect: 'convert', text: '「記錄整理」和「指令」的設定會自動調整，功能不變', match: { allPieces: ['record', 'command'] } },
     { id: 'keep-15-days', effect: 'change', text: '原始對話改成保留 15 天（原本 30 天）', match: { everyone: true } },
     { id: 'stats-new-layout', effect: 'change', text: '統計頁版型調整', match: { anyPiece: ['stats'] } },
     { id: 'x', effect: 'convert', text: 'bad id', match: { everyone: true } },
     { id: 'no-match', effect: 'convert', text: 'nothing to match', match: {} },
     { id: 'bad-effect', effect: 'delete', text: 'x', match: { everyone: true } },
   ]);
-  assert.deepEqual(impacts.map((i: any) => i.id), ['merge-record-organize', 'keep-15-days', 'stats-new-layout']);
-  const list = affected(impacts, defaultOrbs()); // orb 1 records and organises; no stats anywhere
-  assert.deepEqual(list.map((a: any) => a.id), ['merge-record-organize', 'keep-15-days']);
-  assert.deepEqual(list[0].where, [{ slot: 1, name: '光球 1', pieces: ['紀錄', '整理'] }]);
+  assert.deepEqual(impacts.map((i: any) => i.id), ['record-and-command', 'keep-15-days', 'stats-new-layout']);
+  const list = affected(impacts, defaultOrbs()); // orb 1 records and has a cue word; no stats anywhere
+  assert.deepEqual(list.map((a: any) => a.id), ['record-and-command', 'keep-15-days']);
+  assert.deepEqual(list[0].where, [{ slot: 1, name: '光球 1', pieces: ['記錄整理', '指令'] }]);
   assert.deepEqual(list[1].where, []);
   assert.deepEqual(impactLines(list), [
-    '🔁 「記錄」和「整理分類」會合併成「記錄整理」，功能不變（你的光球 1的「紀錄、整理」）',
+    '🔁 「記錄整理」和「指令」的設定會自動調整，功能不變（你的光球 1的「記錄整理、指令」）',
     '⚠️ 原始對話改成保留 15 天（原本 30 天）',
   ]);
   // The report carries types and slot names only, never what the owner wrote on a piece.
   assert.ok(!JSON.stringify(impactReport(list)).includes('記下跟行程有關的內容'));
   assert.deepEqual(affected(impacts, []).map((a: any) => a.id), ['keep-15-days']);
+});
+
+test('記錄 and 整理分類 saved as two pieces become one 記錄整理 piece that behaves the same', async () => {
+  const { explainPiece, orbReady } = await import('../template/supabase/functions/_shared/orb-model.ts');
+  // The default orb exactly as every app before 2026.12.29 stored it.
+  const old = {
+    name: '光球 1', on: true, target: 'me', targets: ['me'], face: 'calendar', template: 'month', persona: '',
+    pieces: [
+      { id: 1, type: 'record', text: '記下跟行程有關的內容', x: 0.2, y: 0.2, params: { topic: '行程' } },
+      { id: 2, type: 'organize', text: '做成行事曆放在介面', x: 0.68, y: 0.2, params: { as: 'calendar', how: '依客戶', time: '22:00' } },
+      { id: 3, type: 'command', text: '輸入「行事曆」就跳出行事曆', x: 0.44, y: 0.5, params: { word: '行事曆', show: 'calendar' } },
+      { id: 4, type: 'push', text: '每天 21:00 推播行事曆', x: 0.2, y: 0.8, params: { time: '21:00', show: 'calendar', day: '' } },
+    ],
+    links: [[1, 2], [2, 3], [3, 4]],
+  };
+  const orb = cleanOrb(old, 1, []);
+  assert.deepEqual(orb.pieces.map((p) => [p.id, p.type]), [[1, 'record'], [3, 'command'], [4, 'push']]);
+  assert.deepEqual(orb.pieces[0].params, { topic: '行程', as: 'calendar', how: '依客戶', time: '22:00' });
+  assert.equal(orb.pieces[0].text, '記下跟行程有關的內容；做成行事曆放在介面');
+  // The chain stays whole: 1–2–3 became 1–3 (the link from 1 to itself is dropped).
+  assert.deepEqual(orb.links, [[1, 3], [3, 4]]);
+  // Still lit and still complete: the update switches nothing off.
+  assert.equal(orb.on, true);
+  assert.ok(orbReady(orb, [orb]));
+  assert.match(explainPiece(orb.pieces[0], orb), /只記下和「行程」有關的內容，每晚 22:00整理成.*「依客戶」/);
+  // Converting twice changes nothing.
+  assert.deepEqual(cleanOrb(JSON.parse(JSON.stringify(orb)), 1, []), orb);
+  // Only 整理, no 記錄: it becomes a piece that keeps everything.
+  const lone = cleanOrb({ ...old, pieces: [old.pieces[1]], links: [] }, 2, []);
+  assert.deepEqual(lone.pieces.map((p) => [p.id, p.type, p.params]), [[2, 'record', { topic: '', as: 'calendar', how: '依客戶', time: '22:00' }]]);
+  // A 整理 piece still waiting for 確認 does not un-confirm the 記錄 piece.
+  const waiting = cleanOrb({ ...old, pieces: [old.pieces[0], { ...old.pieces[1], params: null }], links: [[1, 2]] }, 2, []);
+  assert.deepEqual(waiting.pieces[0].params, { topic: '行程', as: 'summary', how: '', time: '' });
+  // 記錄 without 整理 (kept but never organised before) is now organised every night.
+  const only = cleanOrb({ ...old, pieces: [old.pieces[0]], links: [] }, 2, []);
+  assert.equal(only.pieces[0].params?.as, 'summary');
+});
+
+test('daily caps are fixed; a 領航者版 member gets three times as many', async () => {
+  // caps.ts imports the Aprico status call, so the arithmetic is checked on a copy.
+  const src = (await import('node:fs')).readFileSync('template/supabase/functions/_shared/caps.ts', 'utf8');
+  assert.match(src, /NAVIGATOR_TIMES = 3;/);
+  const capFor = (base: number, navigator: boolean) => base * (navigator ? 3 : 1);
+  assert.deepEqual([60, 30, 20].map((n) => capFor(n, false)), [60, 30, 20]);
+  assert.deepEqual([60, 30, 20].map((n) => capFor(n, true)), [180, 90, 60]);
+  const store = (await import('node:fs')).readFileSync('template/supabase/functions/_shared/store.ts', 'utf8');
+  assert.match(store, /MESSAGE_DAYS = 15;/);
 });

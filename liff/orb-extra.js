@@ -1,8 +1,9 @@
 // Parts of the orb page that are not the plane itself: the piece catalogue with its plain-word
 // explanations, the tray (顯示介面 / 運行拼圖 / 秘書性格), adding a group, and 調整設定.
 export const TYPES = {
-  record: ['記錄', '例如：記下跟行程有關的內容', '希望 AI 秘書幫你記錄文字對話裡的什麼重點事項？'],
-  organize: ['整理分類', '例如：做成行事曆，依日期分類', '整理後的內容，該如何分類？'],
+  record: ['記錄整理', '例如：記下跟行程有關的內容，做成行事曆，每晚十點整理', '希望 AI 秘書記下對話裡的什麼重點、整理時怎麼分類、每晚幾點整理（沒說就是晚上 9 點）。有這片拼圖，秘書才會記下內容並在每晚整理。'],
+  // Pieces saved before 記錄 and 整理分類 became one are shown under this name until the server folds them.
+  organize: ['整理分類', '', ''],
   command: ['指令', '例如：說「秘書」就執行後面交辦的事', '你與秘書的暗號，說了馬上執行。例如：「秘書幫我⋯⋯」就會幫你馬上執行後面交辦的事項。只說暗號，會直接顯示這顆光球的介面。'],
   push: ['定時提醒', '例如：每天早上 07:00 提醒我今天的行程', '在什麼時間，推播什麼特定內容。可以是一句固定的話（例如：每天早上八點提醒我喝水），或是記下來的資料（例如：每天早上提醒我今天的行程、待辦事項）。'],
   stats: ['統計', '例如：統計便當，每天 11:00 截止，每人以最後一次為準', '統計對話中的事件或數量，比如今天大家訂的便當清單數量。也可以請 AI 估算數值，比如每個人飲食的熱量（估算值僅供參考）。（只能用在群組）'],
@@ -52,6 +53,7 @@ export function tray(ui, cur, state, on) {
     if (pick.value === 'run') {
       const row = h('div', { class: 'row' });
       for (const [type, [name, , help]] of Object.entries(TYPES)) {
+        if (!help) continue; // a piece type that can no longer be placed
         const b = h('button', { class: `piece s-${type}`, type: 'button' }, name);
         const held = hold(b, () => notice(`「${name}」是什麼`, help));
         b.addEventListener('click', () => !held() && on.add(type));

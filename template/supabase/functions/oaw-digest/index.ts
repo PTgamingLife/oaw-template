@@ -59,7 +59,7 @@ async function organise(owner: string, line: ReturnType<typeof lineClient>) {
   for (const src of (await pendingSources()).slice(0, 8)) {
     const target = src === owner ? 'me' : src;
     const orb = orbFor(orbs, target);
-    if (orbClaims(orbs, target) && !pieceOf(orb, 'organize')) continue;
+    if (orbClaims(orbs, target) && !pieceOf(orb, 'record')) continue;
     const msgs = await pendingMessages(9000, src);
     if (!msgs.length) continue;
     const { status, digest } = await aprDigest(
@@ -67,7 +67,7 @@ async function organise(owner: string, line: ReturnType<typeof lineClient>) {
       msgs.map((m) => ({ at: fmt(m.sent_at), who: m.is_owner ? 'owner' : 'friend', text: m.text })),
       String(pieceOf(orb, 'record')?.params?.topic ?? ''),
       // 整理分類: the owner's wish for how things are sorted.
-      String(pieceOf(orb, 'organize')?.params?.how ?? ''),
+      String(pieceOf(orb, 'record')?.params?.how ?? ''),
     );
     if (status === 402) {
       if (await onceToday('quota'))
