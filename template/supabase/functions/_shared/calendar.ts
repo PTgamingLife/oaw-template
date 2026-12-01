@@ -16,6 +16,7 @@ export function cleanEvent(v: any) {
     time: typeof v.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time) ? v.time : '',
     title,
     place: typeof v.place === 'string' ? v.place.trim().slice(0, 80) : '',
+    note: typeof v.note === 'string' ? v.note.trim().slice(0, 200) : '',
   };
 }
 
@@ -43,7 +44,7 @@ export async function calendarAction(action: string, body: any) {
   const [{ data }, groups, owner] = await Promise.all([
     db
       .from(T('records'))
-      .select('id,day,time,title,place,source_id')
+      .select('id,day,time,title,place,note,source_id')
       .eq('kind', 'event')
       .gte('day', first)
       .lt('day', next)
@@ -62,6 +63,7 @@ export async function calendarAction(action: string, body: any) {
       time: e.time,
       title: e.title,
       place: e.place ?? '',
+      note: e.note ?? '',
       map: e.place ? mapUrl(e.place) : '',
       from: !e.source_id || e.source_id === owner ? '個人' : (names.get(e.source_id) ?? '群組'),
     })),
