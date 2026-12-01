@@ -47,14 +47,15 @@ export async function calendarView(h, show, call, tabs = null) {
     const [timeRow, time] = field('時間（不填就是整天）', { type: 'time' }, e?.time);
     const [titleRow, title] = field('行程', { type: 'text', maxlength: '80', placeholder: '例如：和王經理開會', required: '' }, e?.title);
     const [placeRow, place] = field('地點（可不填）', { type: 'text', maxlength: '80', placeholder: '例如：台北 101、信義路五段 7 號' }, e?.place);
+    const [noteRow, note] = field('備註（可不填）', { type: 'text', maxlength: '200', placeholder: '例如：示範：世華；要帶筆電' }, e?.note);
     const save = h('button', { class: 'cal-save', type: 'submit' }, e ? '儲存修改' : '加入行事曆');
     const cancel = h('button', { class: 'cal-cancel', type: 'button' }, '取消');
     cancel.addEventListener('click', () => ((editing = null), render()));
-    const box = h('form', { class: 'cal-form' }, titleRow, dayRow, timeRow, placeRow, h('div', { class: 'cal-acts' }, cancel, save));
+    const box = h('form', { class: 'cal-form' }, titleRow, dayRow, timeRow, placeRow, noteRow, h('div', { class: 'cal-acts' }, cancel, save));
     box.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       if (!title.value.trim() || !day.value) return;
-      const event = { day: day.value, time: time.value, title: title.value.trim(), place: place.value.trim() };
+      const event = { day: day.value, time: time.value, title: title.value.trim(), place: place.value.trim(), note: note.value.trim() };
       editing = null;
       picked = event.day;
       month = event.day.slice(0, 7);
@@ -147,6 +148,7 @@ export async function calendarView(h, show, call, tabs = null) {
                   {},
                   h('b', {}, e.title),
                   e.place ? h('a', { class: 'cal-place', href: e.map, target: '_blank', rel: 'noopener' }, `📍 ${e.place}`) : null,
+                  e.note ? h('p', { class: 'cal-memo' }, e.note) : null,
                   h('small', {}, e.from),
                 ),
                 h('div', { class: 'cal-btns' }, edit, del),

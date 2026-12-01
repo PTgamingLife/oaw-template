@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
     const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
     const { data } = await db
       .from(T('records'))
-      .select('id,day,time,title,place')
+      .select('id,day,time,title,place,note')
       .eq('kind', 'event')
       .gte('day', since)
       .order('day', { ascending: true })

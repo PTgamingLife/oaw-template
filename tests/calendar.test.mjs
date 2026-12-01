@@ -23,8 +23,8 @@ test('an event typed on the calendar page is cleaned before it is saved', async 
   const src = (await import('node:fs')).readFileSync('template/supabase/functions/_shared/calendar.ts', 'utf8');
   const body = src.slice(src.indexOf('export function cleanEvent'), src.indexOf('export async function calendarAction'));
   const cleanEvent = new Function(`${body.replace('export function cleanEvent(v: any)', 'return function cleanEvent(v)')}`)();
-  assert.deepEqual(cleanEvent({ day: '2026-12-01', time: '09:30', title: ' 開會 ', place: ' 台北 101 ' }), { day: '2026-12-01', time: '09:30', title: '開會', place: '台北 101' });
-  assert.deepEqual(cleanEvent({ day: '2026-12-01', time: '25:00', title: 'x' }), { day: '2026-12-01', time: '', title: 'x', place: '' });
+  assert.deepEqual(cleanEvent({ day: '2026-12-01', time: '09:30', title: ' 開會 ', place: ' 台北 101 ', note: ' 分享：晨維 ' }), { day: '2026-12-01', time: '09:30', title: '開會', place: '台北 101', note: '分享：晨維' });
+  assert.deepEqual(cleanEvent({ day: '2026-12-01', time: '25:00', title: 'x' }), { day: '2026-12-01', time: '', title: 'x', place: '', note: '' });
   assert.throws(() => cleanEvent({ day: '2026-13-01', title: 'x' }), /invalid_event/);
   assert.throws(() => cleanEvent({ day: '2026-12-01', title: '  ' }), /invalid_event/);
 });

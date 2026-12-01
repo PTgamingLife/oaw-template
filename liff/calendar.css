@@ -43,6 +43,7 @@ body.cal-mode main { max-width: none; padding: 0; margin: 0; }
 #cal-stage .cal-add, #cal-stage .cal-save { border: 0; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 900; cursor: pointer; color: #fff; background: linear-gradient(180deg, #9aa7ff, var(--accent-deep)); box-shadow: 0 4px 0 #4350b8; }
 #cal-stage .cal-edit, #cal-stage .cal-cancel { border: 0; background: #eef0ff; color: var(--accent-deep); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 #cal-stage .cal-btns { display: grid; gap: 6px; }
+#cal-stage .cal-memo { margin: 2px 0; color: var(--ink-soft); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 #cal-stage .cal-place { display: block; color: var(--accent-deep); font-size: 13px; font-weight: 700; margin: 2px 0; overflow-wrap: anywhere; }
 #cal-stage .cal-form { display: grid; gap: 10px; padding: 12px; border-radius: 16px; background: #f4f5ff; }
 #cal-stage .cal-form label { display: grid; gap: 4px; font-size: 12px; color: var(--ink-soft); }

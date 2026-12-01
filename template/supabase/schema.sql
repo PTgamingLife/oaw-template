@@ -167,6 +167,8 @@ create index if not exists __px___records_source on public.__px___records (sourc
 alter table public.__px___records add column if not exists done boolean not null default false;
 -- 行程的地點 (a venue or address in the owner's words); '' when none was said.
 alter table public.__px___records add column if not exists place text not null default '';
+-- 行程的備註 (the rest of what was written for it: who presents, what to bring…); '' when none.
+alter table public.__px___records add column if not exists note text not null default '';
 -- Who said each line (LINE user id), for 統計.
 alter table public.__px___messages add column if not exists sender text;
 create index if not exists __px___messages_source on public.__px___messages (source_id, sent_at);

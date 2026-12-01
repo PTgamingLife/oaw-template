@@ -1,6 +1,6 @@
 // Calendar subscription (iCalendar) for the owner's recorded events, so Google Calendar or
 // the iPhone calendar can show them. One-way: this app → the calendar. Pure, testable.
-type Event = { id: number; day: string; time: string; title: string; place?: string };
+type Event = { id: number; day: string; time: string; title: string; place?: string; note?: string };
 
 const esc = (s: string) =>
   s.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1').slice(0, 200);
@@ -27,7 +27,7 @@ export function buildIcs(events: Event[], name: string, px: string, now = new Da
       const start = new Date(`${e.day}T${e.time}:00+08:00`);
       lines.push(`DTSTART:${stamp(start)}`, `DTEND:${stamp(new Date(start.getTime() + 3600000))}`);
     } else lines.push(`DTSTART;VALUE=DATE:${compact(e.day)}`, `DTEND;VALUE=DATE:${compact(nextDay(e.day))}`);
-    lines.push(`SUMMARY:${esc(e.title)}`, ...(e.place ? [`LOCATION:${esc(e.place)}`] : []), 'END:VEVENT');
+    lines.push(`SUMMARY:${esc(e.title)}`, ...(e.place ? [`LOCATION:${esc(e.place)}`] : []), ...(e.note ? [`DESCRIPTION:${esc(e.note)}`] : []), 'END:VEVENT');
   }
   lines.push('END:VCALENDAR');
   return lines.join('\r\n') + '\r\n';
