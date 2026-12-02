@@ -2,7 +2,7 @@
 // bound groups — and a conversation may be served by several orbs. An orb holds puzzle pieces (fixed building blocks). The owner describes each piece in plain
 // words; Aprico's AI turns the words into `params` (never code). This file is pure: shapes,
 // validation, the default orb, local checks and the menu buttons. Testable with Node.
-import { cleanFeatures, type Feature } from './feature-model.ts';
+import { cleanFeatures, pagesOf, type Feature } from './feature-model.ts';
 
 // 'record' is 「記錄整理」: what to keep and how the nightly run files it. Until 2026.12.29 these
 // were two pieces (record + organize); mergeOrganize() folds saved ones together.
@@ -372,6 +372,7 @@ export const orbReady = (orb: Orb, others: Orb[]) =>
 export function menuButtons(orbs: Orb[]) {
   return [1, 2, 3].map((slot) => {
     const orb = orbs.find((o) => o.slot === slot && o.on);
+    if (orb?.features) return pagesOf(orb.features)[0]?.label ?? '';
     return orb?.face ? FACE_NAME[orb.face] : '';
   });
 }

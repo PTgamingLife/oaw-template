@@ -6,6 +6,7 @@ import { mentionRest } from './group-intent.ts';
 import { orbFor, parseJob, pieceOf, pushTwin, tallyText, tallyTotals, windowStart } from './orb-logic.ts';
 import { FACE_NAME, type Orb, type Piece } from './orb-model.ts';
 import { pageOfWord } from './feature-model.ts';
+import { moneyCard } from './money.ts';
 import { personaFor } from './persona.ts';
 import { studyJob } from './study.ts';
 import { eventsCard } from './event-card.ts';
@@ -180,7 +181,8 @@ export async function orbText(
     const page = !liff ? undefined : tab ? { label: `打開${tab.label}`, uri: `${liff}?view=show&slot=${o.slot}&tab=${tab.key}` } : o.face && !o.features ? { label: `打開${FACE_NAME[o.face]}`, uri: `${liff}?view=show&slot=${o.slot}` } : undefined;
     const show = o.features ? String(c.params!.show) : o.face === 'calendar' ? 'calendar' : o.face ? 'summary' : String(c.params!.show);
     await bump(K.cue(o.slot));
-    if ((o.face === 'stats' || c.params!.show === 'stats') && stats) await tally();
+    if (o.features && c.params!.show === 'stats' && !stats) await reply(await moneyCard(sourceId, page));
+    else if ((o.face === 'stats' || c.params!.show === 'stats') && stats) await tally();
     else await reply((await viewCard(show, sourceId, false, owner, page))!);
     return true;
   }

@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
   if (job === 'review') return json({ job, result: await reviewJob(owner, line).catch(() => 'failed') });
   if (job === 'morning') return json({ job, result: await runMorning(owner, line).catch(() => 'failed') });
   if (job === 'night') return json({ job, result: await runNight(owner, line).catch(() => 'failed') });
-  if (job === 'digest') {
+  if (/^digest[23]?$/.test(job)) {
     // An app updated from an older version gets its 每日關心 jobs registered here, once a day.
     if (tick && (await onceToday('cron-sync'))) await syncCron(await loadOrbs()).catch(() => false);
     // A new release: tell the owner once (the card opens the update page; nothing updates by itself).

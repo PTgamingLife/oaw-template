@@ -76,3 +76,21 @@ test('an orb from before features: known shapes become features, the rest is kep
   assert.deepEqual(featureIssues(f, ['C1']), []);
   assert.deepEqual(fromLegacy({ pieces: [], face: '', template: '', targets: [] }), []);
 });
+
+test('features that organise at different times each get a run; an orb of features names its menu button', async () => {
+  const { organizeTimes: times } = await import('../template/supabase/functions/_shared/orb-logic.ts');
+  const { menuButtons } = await import('../template/supabase/functions/_shared/orb-model.ts');
+  const features = cleanFeatures([{ key: 'money', cfg: { organize: '22:00' } }, { key: 'calendar', cfg: { organize: '20:30' } }, { key: 'remind', cfg: { items: [{ say: 'x', time: '09:00' }] } }]);
+  const orb = cleanOrb({ name: 'x', on: true, targets: ['me'], features, pieces: compile(features), links: [] }, 1, []);
+  assert.deepEqual(orb.features!.map((f) => f.key), ['money', 'calendar', 'remind']);
+  assert.deepEqual(times([orb]), ['20:30', '22:00']);
+  const jobs = cronJobs([orb]).filter((j) => j.name.startsWith('digest'));
+  assert.deepEqual(jobs, [{ name: 'digest', cron: '30 12 * * *' }, { name: 'digest2', cron: '0 14 * * *' }]);
+  // Two 指令詞 on one orb are fine for an orb of features; an older orb still takes one.
+  assert.equal(orb.pieces.filter((p) => p.type === 'command').length, 2);
+  assert.throws(() => cleanOrb({ name: 'x', targets: ['me'], pieces: orb.pieces, links: [] }, 1, []), /orb_one_command/);
+  // The LINE menu button is the first page (記帳); an orb with no page has no label.
+  assert.deepEqual(menuButtons([orb]), ['記帳', '', '']);
+  const quiet = cleanFeatures([{ key: 'remind', cfg: { items: [{ say: 'x', time: '09:00' }] } }]);
+  assert.deepEqual(menuButtons([cleanOrb({ name: 'x', on: true, targets: ['me'], features: quiet, pieces: compile(quiet), links: [] }, 1, [])]), ['', '', '']);
+});
