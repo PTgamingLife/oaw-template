@@ -19,7 +19,7 @@ export async function activeCourse(): Promise<Row | null> {
   const { data } = await db.from(T('study')).select('id,title,status,start_day,course,log').eq('status', 'active').order('id', { ascending: true }).limit(1).maybeSingle();
   return data ? { ...data, log: { ...emptyLog(), ...(data.log ?? {}) } } : null;
 }
-const saveLog = (id: number, log: Log) => db.from(T('study')).update({ log }).eq('id', id);
+export const saveLog = (id: number, log: Log) => db.from(T('study')).update({ log }).eq('id', id);
 
 /** A question with four answer buttons. kind 'q' = evening quiz, 'r' = morning review. */
 function ask(row: Row, kind: 'q' | 'r', n: number, ref: string, head: string, lead = '') {
@@ -81,8 +81,13 @@ async function finish(row: Row) {
   );
 }
 
+export const finishCourse = (row: Row) => finish(row);
+/** 專注模式: the card that opens the quiz page (leaving it adds questions; see study-focus.ts). */
+const focusCard = (title: string, text: string, kind: 'q' | 'r') =>
+  noticeCard(title, `${text}\n\n先喝口水再開始，有助於學習效果。考試進行中離開頁面會多加 3 題，請保持螢幕開著。`, env('LIFF_URL') ? { label: kind === 'q' ? '開始考試' : '開始複習', uri: `${env('LIFF_URL')}?view=quiz&kind=${kind}` } : undefined);
+
 /** The timed jobs of the 學習 piece: 'studyq' in the evening, 'studyr' the next morning. */
-export async function studyJob(kind: 'studyq' | 'studyr', owner: string, line: Line) {
+export async function studyJob(kind: 'studyq' | 'studyr', owner: string, line: Line, focus = false) {
   const row = await activeCourse();
   if (!row) return 'nothing';
   const n = dayNumber(row.start_day, today()),
@@ -94,10 +99,12 @@ export async function studyJob(kind: 'studyq' | 'studyr', owner: string, line: L
     const ref = nextQuiz(row.course, row.log, n);
     if (!ref) return 'nothing';
     const total = session(row.course, row.log, n).length;
-    await line.push(owner, [
-      noticeCard(`📖 今晚的小考：第 ${n}／${days} 天`, `${row.course.days[n - 1].focus}\n\n共 ${total} 題，按下面的 Ａ～Ｄ 作答，答完馬上看解說。睡前考一次，明天早上我再幫你複習。`),
-      quizCard(row, n, ref),
-    ]);
+    if (focus && env('LIFF_URL')) await line.push(owner, [focusCard(`📖 今晚的小考：第 ${n}／${days} 天`, `${row.course.days[n - 1].focus}\n\n共 ${total} 題，在頁面上作答，答完馬上看解說。`, 'q')]);
+    else
+      await line.push(owner, [
+        noticeCard(`📖 今晚的小考：第 ${n}／${days} 天`, `${row.course.days[n - 1].focus}\n\n共 ${total} 題，按下面的 Ａ～Ｄ 作答，答完馬上看解說。睡前考一次，明天早上我再幫你複習。`),
+        quizCard(row, n, ref),
+      ]);
     return 'sent';
   }
   const m = n - 1; // last night's session
@@ -105,10 +112,8 @@ export async function studyJob(kind: 'studyq' | 'studyr', owner: string, line: L
   const s = score(row.course, row.log, m),
     ref = nextReview(row.course, row.log, m);
   if (ref) {
-    await line.push(owner, [
-      noticeCard('🌅 早安，複習一下昨晚的', `昨晚 ${s.done} 題答對 ${s.right} 題。答錯的 ${wrong(row.course, row.log, m).length} 題我換個問法再問一次。`),
-      reviewCard(row, m, ref),
-    ]);
+    const lead = `昨晚 ${s.done} 題答對 ${s.right} 題。答錯的 ${wrong(row.course, row.log, m).length} 題我換個問法再問一次。`;
+    await line.push(owner, focus && env('LIFF_URL') ? [focusCard('🌅 早安，複習一下昨晚的', lead, 'r')] : [noticeCard('🌅 早安，複習一下昨晚的', lead), reviewCard(row, m, ref)]);
     return 'sent';
   }
   const points = session(row.course, row.log, m).map((r) => '・' + question(row.course, r)!.point);

@@ -4,7 +4,7 @@ import { BRAND } from './onboarding.ts';
 type Digest = {
   events?: { date: string; time: string; title: string; place?: string }[];
   expenses?: { date: string; amount: number; note: string }[];
-  todos?: { text: string }[];
+  todos?: { text: string; by?: string; note?: string }[];
   life?: { date: string; text: string }[];
   summary?: string;
 };
@@ -31,11 +31,13 @@ export function digestRows(d: Digest, sourceId: string | null = null) {
     time = '',
     amount: number | null = null,
     place = '',
-  ) => ({ kind, day, time, title, amount, place: place.trim().slice(0, 80), source_id: sourceId });
+    note = '',
+  ) => ({ kind, day, time, title, amount, place: place.trim().slice(0, 80), note: note.trim().slice(0, 200), source_id: sourceId });
   return [
     ...(d.events ?? []).map((e) => row('event', e.date, e.title, e.time, null, e.place ?? '')),
     ...(d.expenses ?? []).map((e) => row('expense', e.date, e.note || '支出', '', e.amount)),
-    ...(d.todos ?? []).map((t) => row('todo', null, t.text)),
+    // A to-do's note says who asked for it (誰交辦的), when that was noted.
+    ...(d.todos ?? []).map((t) => row('todo', null, t.text, '', null, '', t.note ?? '')),
     ...(d.life ?? []).map((l) => row('life', l.date, l.text)),
   ];
 }

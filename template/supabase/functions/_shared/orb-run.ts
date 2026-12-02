@@ -5,6 +5,9 @@ import { answerAll, callWord, eventLine, upcomingEvents } from './groups.ts';
 import { mentionRest } from './group-intent.ts';
 import { orbFor, parseJob, pieceOf, pushTwin, tallyText, tallyTotals, windowStart } from './orb-logic.ts';
 import { FACE_NAME, type Orb, type Piece } from './orb-model.ts';
+import { pageOfWord } from './feature-model.ts';
+import { moneyCard } from './money.ts';
+import { nameCall, remindCard } from './call-name.ts';
 import { personaFor } from './persona.ts';
 import { studyJob } from './study.ts';
 import { eventsCard } from './event-card.ts';
@@ -148,6 +151,8 @@ export async function orbText(
   const userId: string = event.source.userId ?? '';
   const reply = (m: unknown) => line.reply(event.replyToken, [m]);
   const rid = String(event.webhookEventId ?? `o${Date.now()}`);
+  // 叫名字 in a group: only the owner's call is answered (their own chat is handled in files.ts).
+  if (userId === owner && sourceId !== owner && (await nameCall(text, sourceId, false, () => (orb as Orb & { parts?: Orb[] }).parts ?? [orb], reply, null))) return true;
   const stats = orb.target === 'me' ? null : pieceOf(orb, 'stats'),
     answer = pieceOf(orb, 'answer');
   const tally = async () => {
@@ -168,19 +173,19 @@ export async function orbText(
   // 指令: the cue alone shows that orb's own page; the cue followed by a request goes to the AI.
   // Several orbs may serve this conversation, each with its own cue.
   const parts: Orb[] = (orb as Orb & { parts?: Orb[] }).parts ?? [orb];
-  const cues = parts.flatMap((o) => {
-    const c = pieceOf(o, 'command');
-    return c ? [{ o, c }] : [];
-  });
+  // An orb of features has one 指令詞 per feature; an older orb has a single 指令.
+  const cues = parts.flatMap((o) => (o.features ? o.pieces.filter((p) => p.type === 'command' && p.params) : [pieceOf(o, 'command')].filter(Boolean)).map((c) => ({ o, c: c! })));
   const hit = cues.find((x) => text === x.c.params!.word);
   if (hit) {
     const { o, c } = hit;
     const liff = env('LIFF_URL');
-    const page =
-      o.face && liff ? { label: `打開${FACE_NAME[o.face]}`, uri: `${liff}?view=show&slot=${o.slot}` } : undefined;
-    const show = o.face === 'calendar' ? 'calendar' : o.face ? 'summary' : String(c.params!.show);
+    // A feature's word opens that feature's own page of the orb.
+    const tab = o.features ? pageOfWord(o.features, String(c.params!.word)) : null;
+    const page = !liff ? undefined : tab ? { label: `打開${tab.label}`, uri: `${liff}?view=show&slot=${o.slot}&tab=${tab.key}` } : o.face && !o.features ? { label: `打開${FACE_NAME[o.face]}`, uri: `${liff}?view=show&slot=${o.slot}` } : undefined;
+    const show = o.features ? String(c.params!.show) : o.face === 'calendar' ? 'calendar' : o.face ? 'summary' : String(c.params!.show);
     await bump(K.cue(o.slot));
-    if ((o.face === 'stats' || c.params!.show === 'stats') && stats) await tally();
+    if (o.features && c.params!.show === 'stats' && !stats) await reply(await moneyCard(sourceId, page));
+    else if ((o.face === 'stats' || c.params!.show === 'stats') && stats) await tally();
     else await reply((await viewCard(show, sourceId, false, owner, page))!);
     return true;
   }
@@ -229,7 +234,7 @@ export async function runJob(name: string, orbs: Orb[], owner: string, line: Lin
   const orb = orbs.find((o) => o.slot === job.slot && o.on);
   if (job.kind === 'studyq' || job.kind === 'studyr') {
     const on = orb?.targets.includes('me') && orb.pieces.some((p) => p.id === job.piece && p.type === 'study' && p.params);
-    return on && owner ? studyJob(job.kind, owner, line) : 'gone';
+    return on && owner ? studyJob(job.kind, owner, line, orb!.pieces.find((p) => p.id === job.piece)?.params?.focus === true) : 'gone';
   }
   const piece = orb?.pieces.find((p) => p.id === job.piece && p.type === job.kind && p.params);
   if (!orb || !piece || !owner) return 'gone';
@@ -257,7 +262,7 @@ async function jobIn(kind: 'push' | 'stats', orb: Orb, piece: Piece, to: string,
   }
   // 定時提醒 with a fixed sentence: sent as it is, no AI and no quota.
   if (job.kind === 'push' && p.say) {
-    await line.push(to, [noticeCard('⏰ 提醒', String(p.say))]);
+    await line.push(to, [remindCard(String(p.say), orb.slot, piece.id)]);
     return 'sent';
   }
   if (job.kind === 'push' && p.day) {

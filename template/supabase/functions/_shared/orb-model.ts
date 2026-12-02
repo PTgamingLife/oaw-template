@@ -2,6 +2,7 @@
 // bound groups — and a conversation may be served by several orbs. An orb holds puzzle pieces (fixed building blocks). The owner describes each piece in plain
 // words; Aprico's AI turns the words into `params` (never code). This file is pure: shapes,
 // validation, the default orb, local checks and the menu buttons. Testable with Node.
+import { cleanFeatures, pagesOf, type Feature } from './feature-model.ts';
 
 // 'record' is 「記錄整理」: what to keep and how the nightly run files it. Until 2026.12.29 these
 // were two pieces (record + organize); mergeOrganize() folds saved ones together.
@@ -55,6 +56,9 @@ export type Orb = {
   persona: string; // this conversation's own 性格; '' = use the shared one
   pieces: Piece[];
   links: [number, number][];
+  // 功能拼圖 (since 2027.02): what the owner placed; `pieces` are made from them. Absent on an
+  // orb saved before, which keeps running on its own pieces until the owner saves it again.
+  features?: Feature[];
 };
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -89,6 +93,9 @@ export function cleanParams(type: PieceType, p: any): Record<string, unknown> | 
             show: pick(p.show, VIEWS, 'calendar'),
             day: pick(p.day, ['', 'today', 'tomorrow'] as const, ''),
             say: str(p.say, 200),
+            // 固定提醒: which days ('' = every day), and the line said when 收到了 is pressed.
+            days: pick(p.days, ['', 'weekdays', 'weekend'] as const, ''),
+            cheer: str(p.cheer, 60),
           }
         : null;
     }
@@ -123,7 +130,8 @@ export function cleanParams(type: PieceType, p: any): Record<string, unknown> | 
       return {}; // replies to every message in this conversation
     case 'study':
       // Evening quiz and next-morning review of the material the owner uploads.
-      return { time: hhmm(p.time) || '21:00', review: hhmm(p.review) || '07:30' };
+      // focus: 專注模式, the quiz is taken on a page that adds questions when it is left.
+      return { time: hhmm(p.time) || '21:00', review: hhmm(p.review) || '07:30', focus: p.focus === true };
     case 'divine':
       return {}; // 今日一卦 has no settings
   }
@@ -189,7 +197,9 @@ export function cleanOrb(v: any, slot: number, groups: string[]): Orb {
       },
     ];
   });
-  if (pieces.filter((p) => p.type === 'command').length > 1) throw Error('orb_one_command');
+  // An orb of features has one 指令詞 per feature; an older orb takes a single 指令.
+  const features = Array.isArray(v.features) ? cleanFeatures(v.features) : null;
+  if (!features && pieces.filter((p) => p.type === 'command').length > 1) throw Error('orb_one_command');
   const links: [number, number][] = [];
   for (const l of Array.isArray(merged.links) ? merged.links : []) {
     const [a, b] = Array.isArray(l) ? l : [];
@@ -211,6 +221,7 @@ export function cleanOrb(v: any, slot: number, groups: string[]): Orb {
     persona: str(v.persona, PERSONA_MAX),
     pieces,
     links: links.slice(0, 40),
+    ...(features ? { features } : {}),
   };
 }
 
@@ -362,6 +373,8 @@ export const orbReady = (orb: Orb, others: Orb[]) =>
 export function menuButtons(orbs: Orb[]) {
   return [1, 2, 3].map((slot) => {
     const orb = orbs.find((o) => o.slot === slot && o.on);
+    // An orb of features without a page still gets a button: it lists the orb's 指令 in the chat.
+    if (orb?.features) return pagesOf(orb.features)[0]?.label ?? '指令';
     return orb?.face ? FACE_NAME[orb.face] : '';
   });
 }
@@ -386,7 +399,9 @@ export function orbMenu(orbs: Orb[], px: string, liffUrl: string) {
     open,
     ...menuButtons(orbs).map((label, i) =>
       label
-        ? { type: 'uri', label, uri: `${liffUrl}?view=show&slot=${i + 1}` }
+        ? label === '指令' && orbs.find((o) => o.slot === i + 1)?.features
+          ? { type: 'message', label, text: `光球 ${i + 1}` }
+          : { type: 'uri', label, uri: `${liffUrl}?view=show&slot=${i + 1}` }
         : { type: 'uri', label: '未設定介面', uri: `${liffUrl}?view=orbs` },
     ),
   ];

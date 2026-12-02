@@ -43,9 +43,11 @@ export const pieceOf = (orb: Orb | null, type: Piece['type']) =>
   orb?.pieces.find((p) => p.type === type && p.params) ?? null;
 
 /** Taipei HH:MM → a daily pg_cron expression in UTC. */
-export function cronAt(hhmm: string) {
+export function cronAt(hhmm: string, days = '') {
   const [h, m] = hhmm.split(':').map(Number);
-  return `${m} ${(h + 16) % 24} * * *`;
+  // Before 08:00 in Taipei it is still the day before in UTC, so the weekdays move back one.
+  const dow = (list: number[]) => list.map((d) => (h < 8 ? (d + 6) % 7 : d)).sort().join(',');
+  return `${m} ${(h + 16) % 24} * * ${days === 'weekdays' ? dow([1, 2, 3, 4, 5]) : days === 'weekend' ? dow([0, 6]) : '*'}`;
 }
 
 /**
@@ -59,6 +61,11 @@ export const organizeTime = (orbs: Orb[]) =>
     .filter((p) => p.type === 'record' && p.params?.time)
     .map((p) => String(p.params!.time))
     .sort()[0] ?? '';
+
+/** Every time a lit orb organises at, earliest first (features of one orb may differ). */
+export const organizeTimes = (orbs: Orb[]) => [
+  ...new Set(orbs.filter((o) => o.on).flatMap((o) => o.pieces).filter((p) => p.type === 'record' && p.params?.time).map((p) => String(p.params!.time))),
+].sort();
 
 export type CronJob = { name: string; cron: string };
 /**
@@ -74,6 +81,8 @@ export function cronJobs(orbs: Orb[], daily: Daily | null = null, reviewTime = '
     // 每日關心's evening questions come first when they are on; else the owner's time, else 20:55.
     { name: 'digest', cron: cronAt(night ? addMinutes(night, NIGHT_WAIT_MINUTES) : organizeTime(orbs) || '20:55') },
   ];
+  // Other organise times the owner set (the run takes whatever is new, so each is one more run).
+  if (!night) organizeTimes(orbs).slice(1, 3).forEach((t, i) => jobs.push({ name: `digest${i + 2}`, cron: cronAt(t) }));
   // 回顧: looked at every day at its time; it only goes out when one is due.
   if (reviewTime) jobs.push({ name: 'review', cron: cronAt(reviewTime) });
   if (daily?.morning.on) jobs.push({ name: 'morning', cron: cronAt(daily.morning.time) });
@@ -82,7 +91,7 @@ export function cronJobs(orbs: Orb[], daily: Daily | null = null, reviewTime = '
     for (const p of o.pieces) {
       if (!p.params) continue;
       if (p.type === 'push')
-        jobs.push({ name: `push-${o.slot}-${p.id}`, cron: cronAt(String(p.params.time)) });
+        jobs.push({ name: `push-${o.slot}-${p.id}`, cron: cronAt(String(p.params.time), String(p.params.days ?? '')) });
       if (p.type === 'stats' && p.params.close)
         jobs.push({ name: `stats-${o.slot}-${p.id}`, cron: cronAt(String(p.params.close)) });
       // 學習: the evening quiz and the next-morning review.

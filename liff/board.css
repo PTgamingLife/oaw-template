@@ -1,0 +1,42 @@
+/* 光球裡面 (功能拼圖): the board, its pieces with shaped lower edges, and the settings forms. */
+#orbs-stage .b-view { display: grid; gap: 12px; align-content: start; }
+#orbs-stage .b-tag { font-size: 11px; font-weight: 700; color: var(--deep, #5866d6); background: #fff; border-radius: 999px; padding: 2px 9px; flex: none; }
+#orbs-stage .b-tag.on { background: #ffe07a; color: #6b4a00; }
+#orbs-stage .b-note { margin: 0; background: #fff4d6; color: #7a5200; border-radius: 14px; padding: 10px 12px; font-size: 13px; line-height: 1.6; }
+#orbs-stage .b-plane { background: #f5f6ff radial-gradient(#b9c0ee 1.2px, transparent 1.3px) 0 0 / 22px 22px; border-radius: 22px; min-height: 230px; padding: 16px; display: grid; gap: 12px; align-content: start; }
+#orbs-stage .b-hint { color: #6b6a8c; font-size: 13px; text-align: center; padding: 60px 10px; margin: 0; }
+#orbs-stage .b-slot { filter: drop-shadow(0 5px 0 rgba(43, 42, 74, .22)); display: grid; }
+#orbs-stage .b-piece { border: 0; text-align: left; font: inherit; color: #fff; border-radius: 18px 18px 0 0; padding: 12px 14px 22px; display: grid; gap: 2px; cursor: pointer; position: relative; -webkit-touch-callout: none; user-select: none;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 11px) no-repeat, var(--edge) bottom left / var(--tile, 40px) 12px repeat-x;
+          mask: linear-gradient(#000 0 0) top / 100% calc(100% - 11px) no-repeat, var(--edge) bottom left / var(--tile, 40px) 12px repeat-x; }
+#orbs-stage .b-piece b { font-size: 16px; font-weight: 900; }
+#orbs-stage .b-piece small { font-size: 12px; opacity: .95; padding-right: 26px; }
+#orbs-stage .b-dots { position: absolute; right: 12px; top: 10px; font-size: 18px; opacity: .9; }
+#orbs-stage .b-count { margin: 0; font-size: 12px; color: #6b6a8c; text-align: right; }
+#orbs-stage .b-tray { background: #fff; border-radius: 22px; padding: 12px; display: grid; gap: 8px; }
+#orbs-stage .b-tray h3 { margin: 0; font-size: 13px; color: #6b6a8c; font-weight: 700; }
+#orbs-stage .b-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+#orbs-stage .b-chip { border: 0; font: inherit; font-weight: 700; font-size: 13px; color: #fff; border-radius: 999px; padding: 7px 12px; cursor: pointer; box-shadow: 0 3px 0 rgba(43, 42, 74, .2); }
+#orbs-stage .b-chip:disabled { opacity: .35; cursor: not-allowed; box-shadow: none; }
+#orbs-stage .b-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+#orbs-stage .b-acts .btn3d { flex: 1; }
+#orbs-stage .btn3d.danger { color: #b3261e; }
+#orbs-stage .b-piece:focus-visible, #orbs-stage .b-chip:focus-visible { outline: 3px solid #2b2a4a; outline-offset: 2px; }
+/* forms inside a sheet */
+#orbs-stage .b-field { display: grid; gap: 5px; font-size: 13px; font-weight: 700; text-align: left; }
+#orbs-stage .b-field select, #orbs-stage .b-field input[type=time], #orbs-stage .b-field input[type=text], #orbs-stage .b-rem select, #orbs-stage .b-rem input[type=time] {
+  font: inherit; font-weight: 400; color: #2b2a4a; background: #fff; border: 1px solid #c9cef2; border-radius: 12px; padding: 9px 10px; min-width: 0; width: 100%; }
+#orbs-stage .b-two { display: flex; align-items: center; gap: 10px; }
+#orbs-stage .b-two label { flex: 1; }
+#orbs-stage .b-two input[type=time] { width: 130px; flex: none; }
+#orbs-stage .b-switch { width: 22px; height: 22px; accent-color: #5866d6; flex: none; }
+#orbs-stage .b-help { font-weight: 400; font-size: 12px; color: #6b6a8c; line-height: 1.6; }
+#orbs-stage .b-warn { background: #fff4d6; color: #7a5200; border-radius: 14px; padding: 10px 12px; font-size: 13px; display: grid; gap: 4px; text-align: left; }
+#orbs-stage .b-rems { display: grid; gap: 10px; }
+#orbs-stage .b-rem { border: 1px solid #c9cef2; border-radius: 14px; padding: 10px; display: grid; gap: 8px; }
+#orbs-stage .b-x { border: 0; background: none; color: #b3261e; font: inherit; font-size: 13px; cursor: pointer; padding: 4px 6px; flex: none; }
+#orbs-stage .b-does { display: grid; gap: 4px; font-size: 13px; text-align: left; }
+#orbs-stage .b-does ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+#orbs-stage .b-does p { margin: 0; white-space: pre-line; }
+#orbs-stage .b-does.no { color: #b3261e; }
+#orbs-stage .b-suggest { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; text-align: left; font-size: 14px; }

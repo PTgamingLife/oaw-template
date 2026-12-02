@@ -30,6 +30,7 @@ import { dailyAction } from '../_shared/daily.ts';
 import { fitResult } from '../_shared/fit.ts';
 import { divineAction } from '../_shared/divine.ts';
 import { studyEdit, studyView } from '../_shared/study.ts';
+import { quizAction } from '../_shared/study-focus.ts';
 import { decodeJpeg, designChat, designImage, designOpen, designUpload, jpegSize } from '../_shared/design.ts';
 import { validateConfig } from '../_shared/logic.ts';
 import { db, T } from '../_shared/store.ts';
@@ -235,7 +236,7 @@ Deno.serve(async (req) => {
       const line = lineClient(await statelessToken(env('LINE_MSG_ID'), env('LINE_MSG_SECRET')));
       return respond(await showData(orb, user.sub, line, body, `show-${crypto.randomUUID()}`));
     }
-    if (['orb_list', 'orb_save', 'orb_check', 'orb_toggle', 'orb_persona', 'orb_plan', 'orb_apply', 'orb_template', 'pico_eat', 'pico_evolve', 'pico_name'].includes(body.action)) {
+    if (['orb_list', 'orb_save', 'orb_features', 'orb_free', 'orb_suggest', 'orb_check', 'orb_toggle', 'orb_persona', 'orb_plan', 'orb_apply', 'orb_template', 'pico_eat', 'pico_evolve', 'pico_name'].includes(body.action)) {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);
       await guardOwner(user.sub, body.action !== 'orb_list' && !body.action.startsWith('pico_')); // tapping the mascot never asks for the PIN
       const out = await orbAction(body.action, body, `orb-${crypto.randomUUID()}`);
@@ -293,6 +294,12 @@ Deno.serve(async (req) => {
       );
       if (!mine) await line.call(`/v2/bot/user/${user.sub}/richmenu`, undefined, 'DELETE').catch(() => null);
       return respond({ ok: true, richMenuId: id });
+    }
+    if (['quiz_state', 'quiz_start', 'quiz_away', 'quiz_answer'].includes(body.action)) {
+      // 專注模式: the quiz page. Looking and answering need an unlocked owner, never the PIN.
+      if (!isOwner) return respond({ error: 'owner_only' }, 403);
+      await guardOwner(user.sub, false);
+      return respond(await quizAction(body.action, body));
     }
     if (['study_view', 'study_delete', 'study_flag'].includes(body.action)) {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);

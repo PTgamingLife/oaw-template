@@ -9,6 +9,7 @@ import { lineClient, statelessToken } from '../_shared/line.ts';
 import { digestCard, digestKey, digestRows, mergeDigests } from '../_shared/digest.ts';
 import { aprDigest, fmt } from '../_shared/groups.ts';
 import { digestMemory, keepFacts } from '../_shared/memory.ts';
+import { namesOf, notesWho, speakerLabels, stampTodos } from '../_shared/who-asked.ts';
 import { sha256Hex } from '../_shared/logic.ts';
 import { noticeCard, quotaCard } from '../_shared/onboarding.ts';
 import { autoSend } from '../_shared/links.ts';
@@ -64,9 +65,11 @@ async function organise(owner: string, line: ReturnType<typeof lineClient>) {
     if (orbClaims(orbs, target) && !pieceOf(orb, 'record')) continue;
     const msgs = await pendingMessages(9000, src);
     if (!msgs.length) continue;
-    const { status, digest } = await aprDigest(
+    // 誰交辦的: speakers go as labels; the names are put back after the answer.
+    const who = src !== owner && notesWho(orbs, src) ? speakerLabels(msgs) : null;
+    const { status, digest: got } = await aprDigest(
       `digest-${today}-${src.slice(-10)}-${msgs[0].id}`,
-      msgs.map((m) => ({ at: fmt(m.sent_at), who: m.is_owner ? 'owner' : 'friend', text: m.text })),
+      msgs.map((m) => ({ at: fmt(m.sent_at), who: m.is_owner ? 'owner' : 'friend', text: m.text, ...(who && m.sender ? { as: who.get(m.sender) } : {}) })),
       String(pieceOf(orb, 'record')?.params?.topic ?? ''),
       // 整理分類: the owner's wish for how things are sorted.
       String(pieceOf(orb, 'record')?.params?.how ?? ''),
@@ -80,7 +83,8 @@ async function organise(owner: string, line: ReturnType<typeof lineClient>) {
         ]);
       break;
     }
-    if (!digest) continue;
+    if (!got) continue;
+    const digest = who ? stampTodos(got, await namesOf((path, body, method) => line.call(path, body, method), src, who, owner, got)) : got;
     const rows = digestRows(digest, src);
     await saveRecords(rows);
     await markProcessed(msgs.map((m) => m.id));
@@ -126,7 +130,7 @@ Deno.serve(async (req) => {
   if (job === 'review') return json({ job, result: await reviewJob(owner, line).catch(() => 'failed') });
   if (job === 'morning') return json({ job, result: await runMorning(owner, line).catch(() => 'failed') });
   if (job === 'night') return json({ job, result: await runNight(owner, line).catch(() => 'failed') });
-  if (job === 'digest') {
+  if (/^digest[23]?$/.test(job)) {
     // An app updated from an older version gets its 每日關心 jobs registered here, once a day.
     if (tick && (await onceToday('cron-sync'))) await syncCron(await loadOrbs()).catch(() => false);
     // A new release: tell the owner once (the card opens the update page; nothing updates by itself).

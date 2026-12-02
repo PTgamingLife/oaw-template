@@ -7,41 +7,10 @@ import { tallyData } from './orb-run.ts';
 import { countToday, db, T } from './store.ts';
 import { dailyCap } from './caps.ts';
 
-type Line = Parameters<typeof tallyData>[2];
-const taipei = (ms = Date.now()) => new Date(ms + 8 * 3600 * 1000).toISOString().slice(0, 10);
+import { money } from './money.ts';
+import { pagesOf, type Feature } from './feature-model.ts';
 
-/** This month's expenses of one conversation: total, biggest titles, and the last 7 days. */
-async function money(sources: string[]) {
-  const month = taipei().slice(0, 7);
-  const { data } = await db
-    .from(T('records'))
-    .select('day,title,amount')
-    .eq('kind', 'expense')
-    .in('source_id', sources)
-    .gte('day', `${month}-01`)
-    .order('day', { ascending: true })
-    .limit(500);
-  const rows = (data ?? []).filter((r: any) => Number.isFinite(r.amount));
-  const byTitle = new Map<string, number>();
-  for (const r of rows) byTitle.set(r.title, (byTitle.get(r.title) ?? 0) + r.amount);
-  const top = [...byTitle.entries()].sort((a, b) => b[1] - a[1]);
-  const days = Array.from({ length: 7 }, (_, i) => taipei(Date.now() - (6 - i) * 86400000));
-  return {
-    month,
-    count: rows.length,
-    total: rows.reduce((n: number, r: any) => n + r.amount, 0),
-    parts: [
-      ...top.slice(0, 4).map(([name, amount]) => ({ name, amount })),
-      ...(top.length > 4 ? [{ name: '其他', amount: top.slice(4).reduce((n, [, v]) => n + v, 0) }] : []),
-    ],
-    days: days.map((day) => ({
-      day,
-      amount: rows.filter((r: any) => r.day === day).reduce((n: number, r: any) => n + r.amount, 0),
-    })),
-    // The newest entries, so each one can be checked.
-    items: rows.slice(-30).reverse().map((r: any) => ({ day: r.day, title: r.title, amount: r.amount })),
-  };
-}
+type Line = Parameters<typeof tallyData>[2];
 
 /**
  * Pages of one orb's 顯示介面. The face the owner chose is the home page (first). A calendar orb
@@ -68,7 +37,7 @@ async function tabsOf(orb: Orb, sources: string[]) {
 async function notes(sources: string[]) {
   const { data } = await db
     .from(T('records'))
-    .select('id,kind,day,time,title,amount,done,created_at')
+    .select('id,kind,day,time,title,amount,done,note,created_at')
     .in('source_id', sources)
     .gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString())
     .order('created_at', { ascending: false })
@@ -81,6 +50,7 @@ async function notes(sources: string[]) {
     title: r.title,
     amount: r.amount ?? null,
     done: r.done === true,
+    note: r.note ?? '',
     at: r.created_at,
   }));
 }
@@ -89,11 +59,15 @@ async function notes(sources: string[]) {
  * `count: true` runs the 統計 piece now (it uses the owner's AI quota, so it only happens when
  * the owner presses the button, at most 20 times a day).
  */
-export async function showData(orb: Orb, owner: string, line: Line, body: any, requestId: string) {
-  if (!orb.face) throw Error('orb_no_face');
+export async function showData(orb: Orb, owner: string, line: Line, body: any, requestId: string): Promise<Record<string, unknown>> {
   // An orb serving several conversations shows them together; 統計 counts its first group.
   const sources = orb.targets.map((t) => (t === 'me' ? owner : t));
   const source = orb.targets.find((t) => t !== 'me') ?? owner;
+  if (orb.features) {
+    if (!pagesOf(orb.features).length) throw Error('orb_no_face');
+    return featurePage(orb, orb.features, sources, owner, line, body, requestId);
+  }
+  if (!orb.face) throw Error('orb_no_face');
   const head = { slot: orb.slot, name: orb.name, face: orb.face, faceName: FACE_NAME[orb.face], template: orb.template };
   const tabs = await tabsOf(orb, sources).catch(() => []);
   if (orb.face === 'calendar') {
@@ -137,4 +111,28 @@ export async function showData(orb: Orb, owner: string, line: Line, body: any, r
     tallyNote,
     money: await money(sources),
   };
+}
+
+/**
+ * An orb of features: each feature with a page is one tab (the first placed is home). The
+ * answer names an older face and layout, so the page draws it with the layouts it already has.
+ */
+async function featurePage(orb: Orb, features: Feature[], sources: string[], owner: string, line: Line, body: any, requestId: string): Promise<Record<string, unknown>> {
+  const tabs = pagesOf(features);
+  const tab = tabs.find((t) => t.key === body.tab) ?? tabs[0];
+  const f = features.find((x) => x.key === tab.key)!;
+  const head = { slot: orb.slot, name: orb.name, faceName: tab.label, tabs, tab: tab.key };
+  if (f.key === 'calendar') return { ...head, face: 'calendar', template: 'month' };
+  if (f.key === 'money') return { ...head, face: 'stats', template: f.cfg.layout, full: true, subject: '', canCount: false, measures: [], tally: null, tallyNote: '', money: await money(sources) };
+  if (f.key === 'todo' || f.key === 'memo') {
+    if (Number.isSafeInteger(body.id) && typeof body.done === 'boolean')
+      await db.from(T('records')).update({ done: body.done }).eq('id', body.id).in('source_id', sources).eq('kind', 'todo');
+    return { ...head, face: 'notes', template: f.key === 'todo' ? 'todo' : f.cfg.layout, notes: await notes(sources) };
+  }
+  // 卜卦 and 學習 have pages of their own: this tab leads there.
+  if (f.key === 'divine') return { ...head, face: 'link', link: { title: '今日一卦', text: '心裡默想今天最在意的一件事，點 6 次龜殼成卦。一天只占一卦，不用 AI 額度。', label: '開始卜卦', view: 'divine' } };
+  if (f.key === 'study') return { ...head, face: 'link', link: { title: '考試學習', text: '每天的題目會在你設定的時間傳來。這裡可以看進度、每天的分數和還沒學會的重點。', label: '打開學習紀錄', view: 'study' } };
+  // 群組統計, and 自由設定 with a page: drawn like an older orb of that face.
+  const old = await showData({ ...orb, features: undefined, face: f.key === 'tally' ? 'stats' : f.cfg.face, template: f.key === 'tally' ? f.cfg.layout : f.cfg.template }, owner, line, body, requestId);
+  return { ...old, ...head };
 }

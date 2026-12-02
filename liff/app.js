@@ -311,6 +311,10 @@ async function main() {
     if (!me.isOwner) return fail('只有這個帳號的管理者可以看這一頁。');
     return (await import('./divine.js')).divineView(h, show, call);
   }
+  if (params.get('view') === 'quiz') {
+    if (!me.isOwner) return fail('只有這個帳號的管理者可以看這一頁。');
+    return (await import('./quiz.js')).quizView(h, show, call, params.get('kind'));
+  }
   if (params.get('view') === 'study') {
     if (!me.isOwner) return fail('只有這個帳號的管理者可以看這一頁。');
     return (await import('./study.js')).studyView(h, show, call);

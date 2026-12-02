@@ -233,7 +233,7 @@ export async function pendingSources() {
 export async function pendingMessages(maxBytes = 9000, sourceId?: string) {
   let q = db
     .from(T('messages'))
-    .select('id,is_owner,text,sent_at')
+    .select('id,is_owner,text,sent_at,sender')
     .is('processed_at', null);
   if (sourceId) q = q.eq('source_id', sourceId);
   const { data } = await q.order('sent_at', { ascending: true }).limit(300);

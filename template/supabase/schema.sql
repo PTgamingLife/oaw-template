@@ -98,7 +98,7 @@ begin
   end if;
   perform cron.unschedule(jobid) from cron.job where jobname like '__px__-orb-%';
   for j in select * from jsonb_array_elements(jobs) loop
-    if (j->>'name') !~ '^[a-z0-9-]{1,40}$' or (j->>'cron') !~ '^[0-5]?[0-9] ([01]?[0-9]|2[0-3]) \* \* \*$' then
+    if (j->>'name') !~ '^[a-z0-9-]{1,40}$' or (j->>'cron') !~ '^[0-5]?[0-9] ([01]?[0-9]|2[0-3]) \* \* (\*|[0-6](,[0-6]){0,6})$' then
       raise exception 'bad job';
     end if;
     perform cron.schedule('__px__-orb-' || (j->>'name'), j->>'cron',
