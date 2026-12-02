@@ -20,7 +20,7 @@ import {
   type Orb,
 } from './orb-model.ts';
 import { cronAt, cronJobs, organizeTime } from './orb-logic.ts';
-import { freeBlocks, freeBuild, writeCheers } from './feature-ai.ts';
+import { freeBlocks, freeBuild, suggest, writeCheers } from './feature-ai.ts';
 import { cleanFeatures, compile, featureIssues, fromLegacy, organizeNotice, pagesOf, FEATURE_NAME, FEATURE_PAGE, FEATURE_WHERE, type Feature } from './feature-model.ts';
 import { orbHints, orbSteps } from './orb-steps.ts';
 import { cleanReview } from './review-model.ts';
@@ -224,6 +224,13 @@ export async function orbAction(action: string, body: any, requestId: string) {
     const issues = featureIssues(features, draft.targets);
     await put({ ...draft, on: body.on === true && !issues.length });
     return { ...(await view(orbs)), issues, notice: organizeNotice(features), timed: await syncCron(orbs) };
+  }
+  if (action === 'orb_suggest') {
+    // 用說的 (長按光球): the AI suggests features for the owner's words; the page shows them first.
+    const request = typeof body.request === 'string' ? body.request.trim() : '';
+    if (!request) throw Error('orb_invalid');
+    const o = { ...orbs[at], targets: cleanOrb({ ...orbs[at], targets: body.targets ?? orbs[at].targets, target: undefined }, slot, groups).targets };
+    return suggest(o.targets.length ? o : { ...o, targets: ['me'] }, o.features ?? fromLegacy(o), request, requestId);
   }
   if (action === 'orb_free') {
     // 自由設定: the owner's words → building blocks (AI, billed to the owner). Nothing is saved on

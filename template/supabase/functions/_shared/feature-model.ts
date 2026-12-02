@@ -91,6 +91,32 @@ export function cleanFeatures(v: unknown): Feature[] {
   return out;
 }
 
+/**
+ * A suggestion from the AI (用說的) as features. It names a key and a few plain settings;
+ * '' keeps a default and 'off' switches a reminder off. Everything goes through cleanCfg.
+ */
+export function fromSuggestion(list: unknown): Feature[] {
+  const hm = (v: unknown) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : undefined);
+  const timed = (v: unknown) => (v === 'off' ? { on: false } : hm(v) ? { on: true, time: v } : undefined);
+  return cleanFeatures(
+    (Array.isArray(list) ? list : []).map((s: any) => ({
+      key: s?.key,
+      cfg: {
+        organize: hm(s?.organize),
+        morning: timed(s?.morning),
+        night: timed(s?.night),
+        word: s?.word || undefined,
+        subject: s?.subject || undefined,
+        close: hm(s?.close),
+        items: s?.reminders,
+        quiz: hm(s?.quiz),
+        review: hm(s?.review),
+        text: s?.text,
+      },
+    })),
+  );
+}
+
 /** True when the feature can run for these conversations. */
 export const fits = (key: FeatureKey, targets: string[]) =>
   !targets.length || targets.some((t) => FEATURE_WHERE[key].includes(t === 'me' ? 'me' : 'group'));

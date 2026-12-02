@@ -39,3 +39,4 @@
 #orbs-stage .b-does ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
 #orbs-stage .b-does p { margin: 0; white-space: pre-line; }
 #orbs-stage .b-does.no { color: #b3261e; }
+#orbs-stage .b-suggest { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; text-align: left; font-size: 14px; }

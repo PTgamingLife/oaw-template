@@ -66,7 +66,17 @@ export function mismatch(features, names) {
   return new Set(timed.map((f) => f.cfg.organize)).size > 1 ? timed.map((f) => ({ f, name: names[f.key], time: f.cfg.organize })) : [];
 }
 
-export async function featureBoard(ui, getState, slot, done) {
+/** 用說的: what the AI suggests placing. Nothing is placed until the owner agrees. */
+export function suggestSheet(ui, state, r, act) {
+  const { h, sheet } = ui;
+  const names = Object.fromEntries(state.catalog.map((c) => [c.key, c.name]));
+  sheet('秘書的建議', r.note || null, [['同意，放上去', act.agree], ['重新說', act.again, 'ghost'], ['取消', null, 'ghost']], [
+    h('ul', { class: 'b-suggest' }, r.features.map((f) => h('li', {}, h('b', {}, names[f.key]), `：${f.key === 'free' ? f.cfg.text || '依你的描述設定' : summaryOf(f)}`))),
+    h('p', {}, '放上去之後還沒啟動，可以先看過、調整，再按「啟動光球」。'),
+  ]);
+}
+
+export async function featureBoard(ui, getState, slot, done, suggested = null) {
   const { h, stage, sheet, notice, server, targets } = ui;
   if (!document.getElementById('board-css')) {
     const link = h('link', { id: 'board-css', rel: 'stylesheet', href: 'board.css' });
@@ -76,7 +86,9 @@ export async function featureBoard(ui, getState, slot, done) {
   const orb = () => getState().orbs.find((o) => o.slot === slot);
   const names = Object.fromEntries(getState().catalog.map((c) => [c.key, c.name]));
   const cur = { name: orb().name, targets: [...(orb().targets ?? [])], target: orb().target, features: structuredClone(getState().boards[slot].features) };
-  let dirty = false;
+  // A suggestion the owner agreed to replaces what was on the board (saved only when they start it).
+  if (suggested) cur.features = structuredClone(suggested);
+  let dirty = Boolean(suggested);
   const touch = () => ((dirty = true), draw());
   const fitsHere = (c) => !cur.targets.length || cur.targets.some((t) => c.where.includes(t === 'me' ? 'me' : 'group'));
 

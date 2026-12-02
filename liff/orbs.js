@@ -4,8 +4,8 @@
 import { securityMessage } from './security.js';
 import { fourthOrb } from './outward-orb.js';
 import { pico } from './pico.js';
-import { featureBoard } from './board.js';
-import { adjustSheet, doingCard, faceLabel, hold, planSheet } from './orb-extra.js';
+import { featureBoard, suggestSheet } from './board.js';
+import { adjustSheet, doingCard, hold } from './orb-extra.js';
 
 const errorText = (code) =>
   ({
@@ -194,52 +194,26 @@ export async function orbsView(h, show, call) {
       if (menuChanged()) await publishMenu(true);
       home();
     };
-    // The owner agreed: place the pieces (unlit), let the AI fill in their settings, then
-    // open the board so they can look, pick the conversation and switch the orb on.
-    const agree = async (plan) => {
-      if (!(await server('orb_apply', { slot: o.slot, orb: o, plan }, '放上拼圖…'))) return;
-      const placed = state.orbs.find((x) => x.slot === o.slot);
-      board(placed);
-      if (placed.target) await check({});
-      else notice('拼圖放好了', '請先在上面選「對話對象」，再按右上角的「確認」。');
+    // 用說的: the AI suggests which features to place and how to set them. Nothing is placed
+    // until the owner agrees; then the board opens with them, unlit, to look over and start.
+    const suggest = async (request) => {
+      const r = await server('orb_suggest', { slot: o.slot, request }, 'AI 規劃中…');
+      if (!r) return;
+      if (!r.features.length) return notice('秘書的建議', r.note || '這個需求用現有的拼圖做不到，可以換個說法，或聯絡服務人員。');
+      suggestSheet(ui, state, r, { agree: () => board(o, r.features), again: () => orbSheet(o) });
     };
-    const offer = (plan, note, base) =>
-      planSheet(ui, base, plan, note, { agree: () => agree(plan), again: () => orbSheet(base) });
-    const has = (plan) => plan && (plan.suggest.length || plan.drop.length || plan.face);
-    adjustSheet(ui, o, {
-      open: () => board(o),
-      toggle,
-      // An orb that is not set up yet: ask what pieces it needs.
-      plan: async (request) => {
-        const r = await server('orb_plan', { slot: o.slot, orb: o, request }, 'AI 規劃中…');
-        if (!r) return;
-        if (has(r.proposal)) return offer(r.proposal, r.note, o);
-        notice('秘書的建議', r.note || '這個需求目前的拼圖做不到，可以聯絡服務人員。');
-      },
-      // A working orb: the AI changes its pieces and layout, and may suggest more pieces.
-      tune: async (request) => {
-        const r = await server('orb_check', { slot: o.slot, orb: o, answers: {}, request }, 'AI 調整中…');
-        if (!r) return;
-        if (menuChanged()) await publishMenu(true);
-        home();
-        const now = state.orbs.find((x) => x.slot === o.slot);
-        if (has(r.proposal)) return offer(r.proposal, r.note, now);
-        notice(r.issues[0] ? 'AI 想確認一下' : '調整好了', r.issues[0]?.text ?? `${r.note || '已經照你說的調整。'}\n\n顯示介面：${faceLabel(now)}`);
-      },
-    });
+    adjustSheet(ui, o, { open: () => board(o), toggle, plan: suggest, tune: suggest });
   }
 
   /* ---------- board: 功能拼圖 (board.js) ---------- */
-  function board(o) {
+  function board(o, suggested) {
     mascot?.stop();
     cur = o;
     featureBoard({ h, stage, sheet, notice, server, targets }, () => state, o.slot, async () => {
       if (menuChanged()) await publishMenu(true);
       home();
-    });
+    }, suggested);
   }
-  // 用說的 (長按光球) still places the older building blocks; it moves to features in a later step.
-  const check = async () => {};
 
   home();
 }

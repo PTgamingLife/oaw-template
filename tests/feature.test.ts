@@ -94,3 +94,18 @@ test('features that organise at different times each get a run; an orb of featur
   const quiet = cleanFeatures([{ key: 'remind', cfg: { items: [{ say: 'x', time: '09:00' }] } }]);
   assert.deepEqual(menuButtons([cleanOrb({ name: 'x', on: true, targets: ['me'], features: quiet, pieces: compile(quiet), links: [] }, 1, [])]), ['指令', '', '']);
 });
+
+test('用說的: a suggestion becomes features; empty settings keep their defaults, "off" switches a reminder off', async () => {
+  const { fromSuggestion } = await import('../template/supabase/functions/_shared/feature-model.ts');
+  const f = fromSuggestion([
+    { key: 'calendar', organize: '22:00', morning: 'off', night: '', word: '', subject: '', close: '', reminders: [], quiz: '', review: '', text: '' },
+    { key: 'remind', organize: '', morning: '', night: '', word: '', subject: '', close: '', reminders: [{ say: '喝水', time: '15:00', days: 'weekdays' }], quiz: '', review: '', text: '' },
+    { key: 'free', organize: '', morning: '', night: '', word: '', subject: '', close: '', reminders: [], quiz: '', review: '', text: '估算我吃的熱量' },
+    { key: 'nope' },
+  ]);
+  assert.deepEqual(f.map((x) => x.key), ['calendar', 'remind', 'free']);
+  assert.deepEqual(f[0].cfg, { organize: '22:00', morning: { on: false, time: '07:00' }, night: { on: true, time: '21:00' }, word: '行事曆' });
+  assert.deepEqual(f[1].cfg.items, [{ say: '喝水', time: '15:00', days: 'weekdays', cheer: '' }]);
+  assert.equal(f[2].cfg.text, '估算我吃的熱量');
+  assert.deepEqual(featureIssues(f, ['me']).map((i) => i.code), ['free']); // 自由設定 still has to be set up by the owner
+});

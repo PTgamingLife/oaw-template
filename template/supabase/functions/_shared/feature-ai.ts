@@ -5,7 +5,7 @@
 //   固定提醒 — one short line per reminder, said when 收到了 is pressed.
 // What the AI returns is cleaned by the same rules as everything else (orb-model.ts); it never
 // writes code and can only use the blocks the app already has.
-import { cleanFeatures, FEATURE_KEYS, type Feature, type Reminder } from './feature-model.ts';
+import { cleanFeatures, FEATURE_KEYS, fromSuggestion, type Feature, type Reminder } from './feature-model.ts';
 import { applyPlan, cleanParams, cleanPlan, cleanTemplate, explainPiece, PIECE_NAME, type Orb, type Piece } from './orb-model.ts';
 import { askOrb } from './orbs.ts';
 import { apricoKey, db, env, T } from './store.ts';
@@ -60,6 +60,24 @@ export async function freeBlocks(slot: number, f: Feature, kept: Feature | undef
     return { pieces: clean.pieces, face: clean.face, template: clean.template };
   }
   return kept && kept.cfg.text === f.cfg.text ? { pieces: kept.cfg.pieces, face: kept.cfg.face, template: kept.cfg.template } : { pieces: [], face: '', template: '' };
+}
+
+/** 用說的: ask Aprico which features fit the owner's words. Nothing is placed here. */
+export async function suggest(orb: Orb, current: Feature[], request: string, requestId: string) {
+  const base = env('APRICO_URL'),
+    key = await apricoKey();
+  if (!base || !key) throw Error('aprico_not_connected');
+  const res = await fetch(`${base}/suggest`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requestId, request: request.slice(0, 300), target: orb.targets.some((t) => t !== 'me') ? 'group' : 'me', current: current.map((f) => f.key) }),
+    signal: AbortSignal.timeout(40000),
+  }).catch(() => null);
+  if (res?.status === 402) throw Error('points_insufficient');
+  if (res?.status === 429) throw Error('rate_limited');
+  const data = res?.ok ? await res.json().catch(() => null) : null;
+  if (!Array.isArray(data?.features)) throw Error('orb_check_failed');
+  return { features: fromSuggestion(data.features), note: typeof data.note === 'string' ? data.note.slice(0, 300) : '' };
 }
 
 /** One line for 收到了, from Aprico; '' when it cannot be had (a plain line is used instead). */
