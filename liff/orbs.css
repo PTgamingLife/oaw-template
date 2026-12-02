@@ -238,3 +238,5 @@ body.orbs-mode main{max-width:none;height:100%;padding:0;margin:0}
 #orbs-stage .xp-rev{left:50%;background:linear-gradient(90deg,#7C8CF0,#B9C2FF);border-radius:0 999px 999px 0}
 #orbs-stage .pico-name{border:0;background:rgba(255,255,255,.8);color:var(--ink);font:inherit;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;cursor:pointer;flex:none}
 @media (prefers-reduced-motion: reduce){#orbs-stage .ring,#orbs-stage .pico-body.glow img{animation:none}}
+/* The scrolling view reaches the screen's edges, so an orb's glow is not cut off at the gutter. */
+#orbs-stage .view{margin-left:calc(-1*max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1*max(16px,env(safe-area-inset-right,0px)));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
