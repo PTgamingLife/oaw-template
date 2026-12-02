@@ -173,18 +173,8 @@ export async function orbsView(h, show, call) {
         h('p', { class: 'sub' }, '點光球設定功能，長按可以用說的調整，或開啟、關閉。'),
         h('div', { class: 'sky' }, orbBox, mascot.el),
         doingCard(h, state.orbs, where, state.real),
-        h(
-          'div',
-          { class: 'menu' },
-          h('p', {}, 'LINE 選單（每顆光球的「顯示介面」變成一顆按鈕，啟動或關閉光球時自動更新）'),
-          h(
-            'div',
-            { class: 'cells' },
-            h('div', { class: 'cell' }, '打開秘書'),
-            state.buttons.map((w) => h('div', { class: 'cell' + (w ? '' : ' empty') }, w || '未設定介面')),
-          ),
-          h('div', { class: 'tools' }, state.plan === 'navigator' ? design : menuBtn, more, fourthOrb(h, state, notice)), // 事業帳號: kept out of the sky
-        ),
+        // The LINE menu follows the orbs by itself; what each orb does is listed in the card above.
+        h('div', { class: 'menu' }, h('div', { class: 'tools' }, state.plan === 'navigator' ? design : menuBtn, more, fourthOrb(h, state, notice))), // 事業帳號: kept out of the sky
       ),
     );
   }
@@ -207,6 +197,8 @@ export async function orbsView(h, show, call) {
 
   /* ---------- board: 功能拼圖 (board.js) ---------- */
   function board(o, suggested) {
+    // The page was updated but the app behind it was not (its update stopped half way).
+    if (!state.boards || !state.catalog) return notice('更新還沒完成', '頁面已經是新版，但秘書的後台還停在舊版，所以光球暫時打不開。請回 Aprico 官方帳號的更新頁再按一次更新；如果顯示金鑰失效，照畫面重新填一次 Supabase 金鑰。原本的功能不受影響。');
     mascot?.stop();
     cur = o;
     featureBoard({ h, stage, sheet, notice, server, targets }, () => state, o.slot, async () => {
