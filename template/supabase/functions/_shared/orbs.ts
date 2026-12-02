@@ -107,8 +107,7 @@ function faceOf(features: Feature[]): { face: Orb['face']; template: string } {
   if (f?.key === 'calendar') return { face: 'calendar', template: 'month' };
   if (f?.key === 'money') return { face: 'stats', template: f.cfg.layout };
   if (f?.key === 'tally') return { face: 'stats', template: f.cfg.layout };
-  if (f?.key === 'todo') return { face: 'notes', template: 'todo' };
-  if (f?.key === 'memo') return { face: 'notes', template: f.cfg.layout };
+  if (f?.key === 'todo') return { face: 'notes', template: f.cfg.layout };
   if (f?.key === 'free' && f.cfg.face) return { face: f.cfg.face, template: f.cfg.template };
   return { face: '', template: '' };
 }

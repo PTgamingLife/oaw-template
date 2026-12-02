@@ -60,3 +60,13 @@ body.show-mode main { max-width: none; padding: 0; margin: 0; }
 .s-tabs { display: flex; gap: 6px; background: rgba(255, 255, 255, .7); border-radius: 999px; padding: 4px; }
 .s-tabs a { flex: 1; text-align: center; text-decoration: none; font-weight: 700; font-size: 14px; color: #6b6a8c; border-radius: 999px; padding: 8px 0; }
 .s-tabs a.on { background: #5866d6; color: #fff; box-shadow: 0 3px 0 #4350b8; }
+#show-stage .s-bar { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+#show-stage .s-hint { margin: 0; font-size: 13px; color: var(--soft); }
+#show-stage .s-bar .s-btn { flex: none; margin: 0; }
+#show-stage .s-hold { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: opacity .2s, transform .2s; }
+#show-stage .s-hold.held { opacity: .4; transform: scale(.97); }
+#show-stage .s-kind { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 999px; margin-right: 6px; }
+#show-stage .s-kind.todo { background: #E6F6F1; color: #1f7f62; }
+#show-stage .s-kind.life { background: #FDE8EE; color: #a8325e; }
+#show-stage .s-wall small, #show-stage .s-line small { display: block; color: var(--soft); font-size: 11.5px; }
+#show-stage .s-btn.ghost { background: #fff; color: var(--deep); box-shadow: 0 3px 0 #c9cef2, inset 0 0 0 2px #c9cef2; }

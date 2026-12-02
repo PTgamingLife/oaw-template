@@ -109,3 +109,21 @@ test('用說的: a suggestion becomes features; empty settings keep their defaul
   assert.equal(f[2].cfg.text, '估算我吃的熱量');
   assert.deepEqual(featureIssues(f, ['me']).map((i) => i.code), ['free']); // 自由設定 still has to be set up by the owner
 });
+
+test('待辦備忘: an orb saved with 備忘錄 gets 待辦備忘; 待辦清單 and 備忘錄 together become one', () => {
+  // 備忘錄 alone: same layout and word, nothing sent in the morning, nobody's name noted.
+  const memo = cleanFeatures([{ key: 'memo', cfg: { layout: 'wall', word: '備忘' } }, { key: 'calendar' }]);
+  assert.deepEqual(memo.map((f) => f.key), ['todo', 'calendar']);
+  assert.deepEqual(memo[0].cfg, { organize: '21:00', layout: 'wall', morning: { on: false, time: '08:00' }, who: false, word: '備忘' });
+  // Both, in either order: the to-do settings with the memo layout, in one place.
+  for (const order of [['todo', 'memo'], ['memo', 'todo']]) {
+    const cfg = { todo: { morning: { on: true, time: '07:30' }, word: '待辦' }, memo: { layout: 'timeline', word: '備忘' } } as any;
+    const f = cleanFeatures([...order.map((key) => ({ key, cfg: cfg[key] })), { key: 'money' }, { key: 'calendar' }]);
+    assert.deepEqual(f.map((x) => x.key), ['todo', 'money', 'calendar']);
+    assert.deepEqual(f[0].cfg, { organize: '21:00', layout: 'timeline', morning: { on: true, time: '07:30' }, who: true, word: '待辦' });
+  }
+  assert.deepEqual(pagesOf(memo).map((p) => p.label), ['待辦備忘', '行事曆']);
+  // An older 備註記事 orb (not the 待辦 layout) also becomes 待辦備忘, keeping its layout.
+  const old = cleanOrb({ name: 'n', on: true, targets: ['me'], face: 'notes', template: 'wall', pieces: [{ id: 1, type: 'record', text: 'x', x: 0.5, y: 0.5, params: { topic: '', as: 'summary', how: '', time: '21:00' } }], links: [] }, 1, []);
+  assert.deepEqual(fromLegacy(old).map((f) => [f.key, f.cfg.layout, f.cfg.morning.on]), [['todo', 'wall', false]]);
+});

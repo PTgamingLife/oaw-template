@@ -6,22 +6,22 @@
 // saved before features existed.
 import { cleanParams, PIECE_TYPES, type Orb, type Piece, type PieceType } from './orb-model.ts';
 
-export const FEATURE_KEYS = ['calendar', 'money', 'todo', 'memo', 'tally', 'notice', 'divine', 'remind', 'study', 'free'] as const;
+export const FEATURE_KEYS = ['calendar', 'money', 'todo', 'tally', 'notice', 'divine', 'remind', 'study', 'free'] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 export const FEATURE_MAX = 3;
 export const REMIND_MAX = 3;
 export const FEATURE_NAME: Record<FeatureKey, string> = {
-  calendar: '行事曆', money: '記帳本', todo: '待辦清單', memo: '備忘錄', tally: '群組統計',
+  calendar: '行事曆', money: '記帳本', todo: '待辦備忘', tally: '群組統計',
   notice: '群組公告', divine: '每日一卦', remind: '固定提醒', study: '考試學習', free: '自由設定',
 };
 /** Where a feature can run: the owner's own chat, a group, or both. */
 export const FEATURE_WHERE: Record<FeatureKey, ('me' | 'group')[]> = {
-  calendar: ['me', 'group'], money: ['me', 'group'], todo: ['me', 'group'], memo: ['me', 'group'], tally: ['group'],
+  calendar: ['me', 'group'], money: ['me', 'group'], todo: ['me', 'group'], tally: ['group'],
   notice: ['group'], divine: ['me'], remind: ['me', 'group'], study: ['me'], free: ['me', 'group'],
 };
 /** The page a feature shows (a tab of the orb's 介面); none for the rest. */
 export const FEATURE_PAGE: Partial<Record<FeatureKey, string>> = {
-  calendar: '行事曆', money: '記帳', todo: '待辦', memo: '備忘', tally: '統計', divine: '卜卦', study: '學習', free: '個人頁面',
+  calendar: '行事曆', money: '記帳', todo: '待辦備忘', tally: '統計', divine: '卜卦', study: '學習', free: '個人頁面',
 };
 export const DAYS = ['all', 'weekdays', 'weekend'] as const;
 export type Reminder = { say: string; time: string; days: (typeof DAYS)[number]; cheer: string };
@@ -42,9 +42,13 @@ export function cleanCfg(key: FeatureKey, c: any): Record<string, any> {
     case 'money':
       return { organize: hhmm(c.organize, '21:00'), layout: pick(c.layout, ['total', 'trend'] as const, 'total'), word: word(c.word, '帳') };
     case 'todo':
-      return { organize: hhmm(c.organize, '21:00'), morning: at(c.morning, true, '08:00'), who: c.who !== false, word: word(c.word, '待辦') };
-    case 'memo':
-      return { organize: hhmm(c.organize, '21:00'), layout: pick(c.layout, ['wall', 'list', 'timeline'] as const, 'wall'), word: word(c.word, '備忘') };
+      return {
+        organize: hhmm(c.organize, '21:00'),
+        layout: pick(c.layout, ['wall', 'list', 'timeline'] as const, 'list'),
+        morning: at(c.morning, true, '08:00'),
+        who: c.who !== false,
+        word: word(c.word, '待辦'),
+      };
     case 'tally':
       return { subject: str(c.subject, 30) || '便當', close: hhmm(c.close, '11:00'), dedupe: pick(c.dedupe, ['last', 'sum'] as const, 'last'), layout: pick(c.layout, ['detail', 'rank'] as const, 'detail') };
     case 'notice':
@@ -83,10 +87,26 @@ export function cleanCfg(key: FeatureKey, c: any): Record<string, any> {
 /** The features of one orb from untrusted data: known ones, each at most once, three at most. */
 export function cleanFeatures(v: unknown): Feature[] {
   const out: Feature[] = [];
-  for (const f of Array.isArray(v) ? v : []) {
-    if (!FEATURE_KEYS.includes(f?.key) || out.some((x) => x.key === f.key)) continue;
-    out.push({ key: f.key, cfg: cleanCfg(f.key, f.cfg) });
-    if (out.length === FEATURE_MAX) break;
+  const fromMemo = new Set<Feature>();
+  for (const raw of Array.isArray(v) ? v : []) {
+    // 備忘錄 became part of 待辦備忘 (2027.02.05). An orb saved with it gets 待辦備忘 that, like
+    // 備忘錄, sends nothing in the morning and does not note who asked.
+    const memo = raw?.key === 'memo';
+    const key = (memo ? 'todo' : raw?.key) as FeatureKey;
+    if (!FEATURE_KEYS.includes(key)) continue;
+    const had = out.find((x) => x.key === key);
+    if (had) {
+      // 待辦清單 and 備忘錄 on one orb: one 待辦備忘 with the to-do settings and the memo layout.
+      if (memo || fromMemo.has(had)) {
+        had.cfg = cleanCfg('todo', memo ? { ...had.cfg, layout: raw.cfg?.layout } : { ...raw.cfg, layout: had.cfg.layout });
+        fromMemo.delete(had);
+      }
+      continue;
+    }
+    if (out.length === FEATURE_MAX) continue;
+    const f: Feature = { key, cfg: cleanCfg(key, memo ? { morning: { on: false }, who: false, ...raw.cfg } : raw?.cfg) };
+    if (memo) fromMemo.add(f);
+    out.push(f);
   }
   return out;
 }
@@ -190,10 +210,6 @@ export function compile(features: Feature[]): Piece[] {
         add('command', `說「${c.word}」看待辦`, { word: c.word, show: 'list' });
         if (c.morning.on) add('push', '早上傳待辦清單', { time: c.morning.time, show: 'list', day: '' });
         break;
-      case 'memo':
-        record();
-        add('command', `說「${c.word}」看備忘`, { word: c.word, show: 'summary' });
-        break;
       case 'tally':
         add('stats', `統計${c.subject}`, { subject: c.subject, close: c.close, dedupe: c.dedupe, names: true, word: '統計' });
         break;
@@ -247,8 +263,8 @@ export function fromLegacy(orb: Pick<Orb, 'pieces' | 'face' | 'template' | 'targ
     } else if (orb.face === 'stats' && ['total', 'trend'].includes(orb.template)) put('money', { organize, layout: orb.template, word: w });
     else if (orb.face === 'notes' && orb.template === 'todo') {
       const morning = take((p) => p.type === 'push' && !p.params!.say && p.params!.show === 'list');
-      put('todo', { organize, morning: { on: Boolean(morning), time: morning?.params!.time }, word: w });
-    } else put('memo', { organize, layout: orb.face === 'notes' ? orb.template : 'wall', word: w });
+      put('todo', { organize, layout: 'list', morning: { on: Boolean(morning), time: morning?.params!.time }, word: w });
+    } else put('todo', { organize, layout: orb.face === 'notes' ? orb.template : 'wall', morning: { on: false }, who: false, word: w || '備忘' });
   }
   const stats = take((p) => p.type === 'stats');
   if (stats) put('tally', { subject: stats.params!.subject, close: stats.params!.close, dedupe: stats.params!.dedupe, layout: orb.template === 'rank' ? 'rank' : 'detail' });

@@ -76,6 +76,7 @@ async function morningData(owner: string) {
       .select('title')
       .eq('kind', 'todo')
       .eq('done', false)
+      .eq('archived', false)
       .eq('source_id', owner)
       .gte('created_at', since)
       .order('created_at', { ascending: false })

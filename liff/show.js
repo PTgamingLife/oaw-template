@@ -135,8 +135,49 @@ export async function showView(h, show, call, slot) {
     return out;
   }
 
+  /* ---------- 待辦備忘：長按收進庫存，在庫存裡長按拿回來 ---------- */
+  function hold(el, n) {
+    let t = 0;
+    const stop = () => clearTimeout(t);
+    el.classList.add('s-hold');
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('pointerdown', () => {
+      stop();
+      t = setTimeout(async () => {
+        el.classList.add('held');
+        if (await load({ tab: d.tab, id: n.id, archived: !d.stash, stash: d.stash })) draw();
+      }, 600);
+    });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, stop);
+    return el;
+  }
+  function mixed() {
+    const all = d.notes;
+    const LABEL = { todo: '待辦', life: '備忘' };
+    const tint = { todo: '#E6F6F1', life: '#FDE8EE' };
+    const swap = h('button', { class: 's-btn ghost', type: 'button' }, d.stash ? '← 回到待辦備忘' : '庫存');
+    swap.addEventListener('click', async () => {
+      swap.disabled = true;
+      if (await load({ tab: d.tab, stash: !d.stash })) draw();
+    });
+    const bar = h('div', { class: 's-bar' }, h('p', { class: 's-hint' }, d.stash ? '長按就可以把紀錄拿回來' : '長按就可以庫存記錄'), swap);
+    const text = (n) => [n.title, n.note ? h('small', {}, n.note) : null];
+    const listOf = (rows) => h('ul', { class: 's-list' }, rows.map((n) => hold(h('li', {}, h('b', { class: `s-kind ${n.kind}` }, LABEL[n.kind]), ...text(n), h('small', {}, `${md(n.at)} ${hm(n.at)}`)), n)));
+    if (d.stash) return [bar, card('庫存', `${all.length} 則`, all.length ? listOf(all) : empty('庫存是空的。在待辦備忘頁長按一則，就會收進這裡。'))];
+    if (!all.length) return [bar, card(d.faceName, '', empty('還沒有紀錄。這個對話裡提到要做的事、想記下的事，秘書每晚整理後會出現在這裡。'))];
+    if (d.template === 'wall')
+      return [bar, card('筆記牆', `${all.length} 則`, h('div', { class: 's-wall' }, all.slice(0, 40).map((n) => hold(h('div', { style: `background:${tint[n.kind]}` }, h('b', {}, LABEL[n.kind]), ...text(n)), n))))];
+    if (d.template === 'timeline') {
+      const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+      const rows = all.filter((n) => new Date(new Date(n.at).getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10) === today).reverse();
+      return [bar, card('今天的紀錄', md(new Date().toISOString()), rows.length ? h('div', { class: 's-line' }, rows.map((n) => hold(h('div', {}, h('time', {}, hm(n.at)), h('i', {}), h('span', {}, `${LABEL[n.kind]}・`, ...text(n))), n))) : empty('今天還沒有紀錄。'))];
+    }
+    return [bar, card('最近的紀錄', `${all.length} 則`, listOf(all.slice(0, 40)))];
+  }
+
   /* ---------- 備註記事 ---------- */
   function notes() {
+    if (d.mixed) return mixed();
     const all = d.notes;
     if (d.template === 'todo') {
       const todos = all.filter((n) => n.kind === 'todo');
