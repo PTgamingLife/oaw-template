@@ -35,3 +35,7 @@
 #orbs-stage .b-rems { display: grid; gap: 10px; }
 #orbs-stage .b-rem { border: 1px solid #c9cef2; border-radius: 14px; padding: 10px; display: grid; gap: 8px; }
 #orbs-stage .b-x { border: 0; background: none; color: #b3261e; font: inherit; font-size: 13px; cursor: pointer; padding: 4px 6px; flex: none; }
+#orbs-stage .b-does { display: grid; gap: 4px; font-size: 13px; text-align: left; }
+#orbs-stage .b-does ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+#orbs-stage .b-does p { margin: 0; white-space: pre-line; }
+#orbs-stage .b-does.no { color: #b3261e; }

@@ -20,6 +20,7 @@ import {
   type Orb,
 } from './orb-model.ts';
 import { cronAt, cronJobs, organizeTime } from './orb-logic.ts';
+import { freeBlocks, freeBuild, writeCheers } from './feature-ai.ts';
 import { cleanFeatures, compile, featureIssues, fromLegacy, organizeNotice, pagesOf, FEATURE_NAME, FEATURE_PAGE, FEATURE_WHERE, type Feature } from './feature-model.ts';
 import { orbHints, orbSteps } from './orb-steps.ts';
 import { cleanReview } from './review-model.ts';
@@ -143,7 +144,7 @@ const slotOf = (v: unknown) => {
 };
 
 /** Ask Aprico's /orb about one orb. Throws points_insufficient / rate_limited / orb_check_failed. */
-async function askOrb(orb: Orb, answers: Record<string, unknown>, request: string, requestId: string) {
+export async function askOrb(orb: Orb, answers: Record<string, unknown>, request: string, requestId: string, patient = true) {
   const base = env('APRICO_URL'),
     key = await apricoKey();
   if (!base || !key) throw Error('aprico_not_connected');
@@ -153,7 +154,7 @@ async function askOrb(orb: Orb, answers: Record<string, unknown>, request: strin
     body: JSON.stringify({
       requestId,
       // This app waits long enough (below) for the model that thinks first.
-      patient: true,
+      patient,
       // 記錄 and 整理分類 are one piece here.
       merged: true,
       // No conversation chosen yet: treat it as a group so group-only pieces can be proposed.
@@ -172,7 +173,7 @@ async function askOrb(orb: Orb, answers: Record<string, unknown>, request: strin
       })),
     }),
     // 光球設定 runs on the model that thinks first: it may take up to two minutes.
-    signal: AbortSignal.timeout(130000),
+    signal: AbortSignal.timeout(patient ? 130000 : 40000),
   }).catch(() => null);
   if (res?.status === 402) throw Error('points_insufficient');
   if (res?.status === 429) throw Error('rate_limited');
@@ -216,11 +217,18 @@ export async function orbAction(action: string, body: any, requestId: string) {
     const features = cleanFeatures(body.features);
     // 自由設定's blocks come from the AI (or an older orb); the page cannot hand in its own.
     const kept = (old.features ?? fromLegacy(old)).find((f) => f.key === 'free');
-    for (const f of features) if (f.key === 'free') f.cfg.pieces = kept && kept.cfg.text === f.cfg.text ? kept.cfg.pieces : [];
+    for (const f of features) if (f.key === 'free') Object.assign(f.cfg, await freeBlocks(slot, f, kept));
+    // 固定提醒: the line said on 收到了 is written once, when a reminder is new or its words changed.
+    for (const f of features) if (f.key === 'remind') await writeCheers(f, requestId);
     const draft = cleanOrb({ ...old, name: body.name ?? old.name, targets: body.targets, target: undefined, persona: body.persona ?? old.persona, features, pieces: compile(features), links: [], ...faceOf(features) }, slot, groups);
     const issues = featureIssues(features, draft.targets);
     await put({ ...draft, on: body.on === true && !issues.length });
     return { ...(await view(orbs)), issues, notice: organizeNotice(features), timed: await syncCron(orbs) };
+  }
+  if (action === 'orb_free') {
+    // 自由設定: the owner's words → building blocks (AI, billed to the owner). Nothing is saved on
+    // the orb until the owner agrees and the page saves the board.
+    return freeBuild(slot, { ...orbs[at], targets: cleanOrb({ ...orbs[at], targets: body.targets, target: undefined }, slot, groups).targets }, body, requestId);
   }
   if (action === 'orb_toggle') {
     const orb = orbs[at];

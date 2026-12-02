@@ -50,7 +50,7 @@ const FRESH = {
 /** One line under a placed feature's name: what it will do, from its settings. */
 export function summaryOf(f) {
   const c = f.cfg, out = [];
-  if (f.key === 'free') return c.pieces?.length ? `已設定${c.page ? '・有個人頁面' : ''}` : '還沒設定，長按 → 設定';
+  if (f.key === 'free') return c.pieces?.length || c.built ? `已設定${c.page ? '・有個人頁面' : ''}${c.built ? '（儲存後生效）' : ''}` : '還沒設定，長按 → 設定';
   if (c.organize) out.push(`${c.organize} 整理`);
   if (c.morning?.on) out.push(`${c.morning.time} 早上${f.key === 'todo' ? '傳清單' : '提醒'}`);
   if (c.night?.on) out.push(`${c.night.time} 晚上提醒`);
@@ -151,7 +151,26 @@ export async function featureBoard(ui, getState, slot, done) {
       extra.hidden = !f.cfg.page;
       const page = h('input', { type: 'checkbox', class: 'b-switch', id: 'b-free-toggle', ...(f.cfg.page ? { checked: '' } : {}) });
       page.addEventListener('change', () => ((f.cfg.page = page.checked), (extra.hidden = !page.checked)));
-      return sheet('自由設定', null, [['確定', close], ['取消', () => ((f.cfg = JSON.parse(before)), draw()), 'ghost']], [
+      // 確定 → the two warnings once more → the AI builds it → the owner sees what it will and will not do.
+      const result = (r) => sheet(r.ready ? 'AI 理解成這樣' : 'AI 還需要你補充', null, r.ready
+        ? [['就這樣', () => ((f.cfg.built = true), touch())], ['重新描述', () => settings(f), 'ghost']]
+        : [['回去修改', () => settings(f)]], [
+          r.does.length ? h('div', { class: 'b-does' }, h('b', {}, '會做'), h('ul', {}, r.does.map((t) => h('li', {}, t)))) : null,
+          r.asks.length ? h('div', { class: 'b-does' }, h('b', {}, '還需要知道'), h('ul', {}, r.asks.map((t) => h('li', {}, t)))) : null,
+          r.cant ? h('div', { class: 'b-does no' }, h('b', {}, '說明與做不到的部分'), h('p', {}, r.cant)) : null,
+        ].filter(Boolean), true);
+      const send = async () => {
+        const r = await server('orb_free', { slot, targets: cur.targets, text: f.cfg.text, page: f.cfg.page, pagePrompt: f.cfg.pagePrompt }, 'AI 設定中，大約需要一分鐘…');
+        if (r) result(r);
+        else settings(f);
+      };
+      const confirm = () => {
+        if (!f.cfg.text.trim()) return settings(f);
+        if (!cur.targets.length) return notice('請先選對話對象', '自由設定要知道用在個人對話還是群組，才能設定。');
+        if (JSON.stringify(f.cfg) === before && f.cfg.pieces?.length) return draw(); // nothing changed: no AI call
+        sheet('確定要送給 AI 設定嗎？', null, [['我了解，送出', send], ['回去修改', () => settings(f), 'ghost']], [warning()], true);
+      };
+      return sheet('自由設定', null, [['確定', confirm], ['取消', () => ((f.cfg = JSON.parse(before)), draw()), 'ghost']], [
         warning(),
         row(h('label', { for: 'b-free-text' }, '這個拼圖要在這個對話做到什麼'), text),
         row(h('div', { class: 'b-two' }, page, h('label', { for: 'b-free-toggle' }, '製作專屬的個人頁面（用我的 AI 額度設計）'))),
