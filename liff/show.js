@@ -147,7 +147,7 @@ export async function showView(h, show, call, slot) {
           todos.length ? `完成 ${done}／${todos.length}` : '',
           todos.length
             ? h('ul', { class: 's-list todo' }, todos.map((n) => {
-                const b = h('button', { class: n.done ? 'done' : '', type: 'button', 'aria-pressed': String(n.done) }, h('i', {}), h('span', {}, n.title));
+                const b = h('button', { class: n.done ? 'done' : '', type: 'button', 'aria-pressed': String(n.done) }, h('i', {}), h('span', {}, n.title, n.note ? h('small', {}, n.note) : null));
                 b.addEventListener('click', async () => (await load({ id: n.id, done: !n.done })) && draw());
                 return h('li', {}, b);
               }))

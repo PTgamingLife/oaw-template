@@ -37,7 +37,7 @@ async function tabsOf(orb: Orb, sources: string[]) {
 async function notes(sources: string[]) {
   const { data } = await db
     .from(T('records'))
-    .select('id,kind,day,time,title,amount,done,created_at')
+    .select('id,kind,day,time,title,amount,done,note,created_at')
     .in('source_id', sources)
     .gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString())
     .order('created_at', { ascending: false })
@@ -50,6 +50,7 @@ async function notes(sources: string[]) {
     title: r.title,
     amount: r.amount ?? null,
     done: r.done === true,
+    note: r.note ?? '',
     at: r.created_at,
   }));
 }
