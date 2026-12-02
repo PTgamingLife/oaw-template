@@ -89,8 +89,8 @@ test('features that organise at different times each get a run; an orb of featur
   // Two 指令詞 on one orb are fine for an orb of features; an older orb still takes one.
   assert.equal(orb.pieces.filter((p) => p.type === 'command').length, 2);
   assert.throws(() => cleanOrb({ name: 'x', targets: ['me'], pieces: orb.pieces, links: [] }, 1, []), /orb_one_command/);
-  // The LINE menu button is the first page (記帳); an orb with no page has no label.
+  // The LINE menu button is the first page (記帳); an orb with no page gets 指令.
   assert.deepEqual(menuButtons([orb]), ['記帳', '', '']);
   const quiet = cleanFeatures([{ key: 'remind', cfg: { items: [{ say: 'x', time: '09:00' }] } }]);
-  assert.deepEqual(menuButtons([cleanOrb({ name: 'x', on: true, targets: ['me'], features: quiet, pieces: compile(quiet), links: [] }, 1, [])]), ['', '', '']);
+  assert.deepEqual(menuButtons([cleanOrb({ name: 'x', on: true, targets: ['me'], features: quiet, pieces: compile(quiet), links: [] }, 1, [])]), ['指令', '', '']);
 });

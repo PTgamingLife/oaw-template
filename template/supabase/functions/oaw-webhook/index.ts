@@ -52,7 +52,7 @@ import {
   takePending,
   upsertMember,
 } from '../_shared/store.ts';
-import { ownerCommand, ownerFile, ownerPostback } from '../_shared/files.ts';
+import { cheerPostback, ownerCommand, ownerFile, ownerPostback } from '../_shared/files.ts';
 
 import { nightAnswer } from '../_shared/daily.ts';
 
@@ -78,6 +78,7 @@ const RECORDED = '今晚會幫你整理成行程、帳務和待辦。想現在�
  * digest, and anyone there can call the AI with the call word (groups.ts).
  */
 async function handleGroup(event: any, line: ReturnType<typeof lineClient>) {
+  if (event.type === 'postback') return void (await cheerPostback(String(event.postback?.data ?? ''), loadOrbs).then((m) => m && line.reply(event.replyToken, m)).catch(() => {}));
   if (event.type !== 'message' || event.message?.type !== 'text') return;
   const groupId: string = event.source.groupId ?? event.source.roomId ?? '';
   const userId: string = event.source.userId ?? '';

@@ -7,6 +7,7 @@ import { orbFor, parseJob, pieceOf, pushTwin, tallyText, tallyTotals, windowStar
 import { FACE_NAME, type Orb, type Piece } from './orb-model.ts';
 import { pageOfWord } from './feature-model.ts';
 import { moneyCard } from './money.ts';
+import { nameCall, remindCard } from './call-name.ts';
 import { personaFor } from './persona.ts';
 import { studyJob } from './study.ts';
 import { eventsCard } from './event-card.ts';
@@ -150,6 +151,8 @@ export async function orbText(
   const userId: string = event.source.userId ?? '';
   const reply = (m: unknown) => line.reply(event.replyToken, [m]);
   const rid = String(event.webhookEventId ?? `o${Date.now()}`);
+  // 叫名字 in a group: only the owner's call is answered (their own chat is handled in files.ts).
+  if (userId === owner && sourceId !== owner && (await nameCall(text, sourceId, false, () => (orb as Orb & { parts?: Orb[] }).parts ?? [orb], reply, null))) return true;
   const stats = orb.target === 'me' ? null : pieceOf(orb, 'stats'),
     answer = pieceOf(orb, 'answer');
   const tally = async () => {
@@ -259,7 +262,7 @@ async function jobIn(kind: 'push' | 'stats', orb: Orb, piece: Piece, to: string,
   }
   // 定時提醒 with a fixed sentence: sent as it is, no AI and no quota.
   if (job.kind === 'push' && p.say) {
-    await line.push(to, [noticeCard('⏰ 提醒', String(p.say))]);
+    await line.push(to, [remindCard(String(p.say), orb.slot, piece.id)]);
     return 'sent';
   }
   if (job.kind === 'push' && p.day) {

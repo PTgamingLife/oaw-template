@@ -373,7 +373,8 @@ export const orbReady = (orb: Orb, others: Orb[]) =>
 export function menuButtons(orbs: Orb[]) {
   return [1, 2, 3].map((slot) => {
     const orb = orbs.find((o) => o.slot === slot && o.on);
-    if (orb?.features) return pagesOf(orb.features)[0]?.label ?? '';
+    // An orb of features without a page still gets a button: it lists the orb's 指令 in the chat.
+    if (orb?.features) return pagesOf(orb.features)[0]?.label ?? '指令';
     return orb?.face ? FACE_NAME[orb.face] : '';
   });
 }
@@ -398,7 +399,9 @@ export function orbMenu(orbs: Orb[], px: string, liffUrl: string) {
     open,
     ...menuButtons(orbs).map((label, i) =>
       label
-        ? { type: 'uri', label, uri: `${liffUrl}?view=show&slot=${i + 1}` }
+        ? label === '指令' && orbs.find((o) => o.slot === i + 1)?.features
+          ? { type: 'message', label, text: `光球 ${i + 1}` }
+          : { type: 'uri', label, uri: `${liffUrl}?view=show&slot=${i + 1}` }
         : { type: 'uri', label: '未設定介面', uri: `${liffUrl}?view=orbs` },
     ),
   ];

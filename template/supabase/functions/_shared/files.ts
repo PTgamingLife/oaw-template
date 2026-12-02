@@ -19,9 +19,11 @@ import { studyPostback } from './study.ts';
 import { changePostback } from './chat-change.ts';
 import { memoryPostback, memoryText } from './memory.ts';
 import { photoAsk, photoPostback } from './photo.ts';
+import { callSeen, cheerPostback, nameCall } from './call-name.ts';
+export { cheerPostback };
 
 /** Owner buttons handled by the flows in this file's care: 學習, 回顧 and 白話改行程. */
-export const ownerPostback = async (data: string, owner = '') => (await studyPostback(data)) ?? (await reviewPostback(data)) ?? (await memoryPostback(data)) ?? (await photoPostback(data, owner)) ?? (await changePostback(data, owner));
+export const ownerPostback = async (data: string, owner = '') => (await studyPostback(data)) ?? (await reviewPostback(data)) ?? (await memoryPostback(data)) ?? (await photoPostback(data, owner)) ?? (await cheerPostback(data, loadOrbs)) ?? (await changePostback(data, owner));
 
 type Line = { reply: (token: string, m: unknown[]) => Promise<unknown>; push: (to: string, m: unknown[]) => Promise<unknown> };
 const WAIT = 'study:wait',
@@ -79,6 +81,9 @@ export async function ownerFile(message: any, token: string) {
 export async function ownerCommand(text: string, replyToken: string, owner: string, line: Line, token: string) {
   const reply = (...m: unknown[]) => line.reply(replyToken, m);
   await bump(K.talk); // 皮可 grows with how often its owner talks to it
+  // 叫名字 (and the LINE menu button of an orb without a page); anything else ends the wait.
+  if (await nameCall(text, owner, true, loadOrbs, reply, (to, m) => line.push(to, m))) return true;
+  await callSeen(owner);
   if (await reviewText(text, replyToken, owner, line, String(Date.now()))) return true;
   if (await memoryText(text, reply)) return true;
   if (text === FIT_GO) return fitRun(replyToken, owner, line);
