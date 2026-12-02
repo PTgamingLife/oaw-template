@@ -44,6 +44,16 @@ export function spareProject(projects) {
  * `sb(path, { method, body })` calls the Supabase Management API and throws on an error.
  */
 export async function supabaseProject(sb, { px, known, org, region, pass }) {
+  // The app already has its project (an update, or a retry): look at that project alone. A
+  // token limited to it is enough then; the account's organizations need not be readable.
+  if (known) {
+    const mine = await sb(`/v1/projects/${known}`).catch((e) => {
+      if (/HTTP 401/.test(e.message)) throw Error(`Supabase Token 不能用（${e.message.replace(/^.*→ /, '')}）：請到 Supabase 的 Access Tokens 重新產生一組再試一次`);
+      return null; // not visible this way: fall through to the full look below, which says why
+    });
+    const plan = mine && typeof mine === 'object' && refOf(mine) === known ? chooseProject(px, known, [mine]) : null;
+    if (plan?.ref && !plan.restore) return { ref: plan.ref, reused: '' };
+  }
   const orgs = await sb('/v1/organizations').catch((e) => {
     // Keep Supabase's own reason: without it nobody can tell an expired token from a limited one.
     if (/HTTP 40[13]/.test(e.message))

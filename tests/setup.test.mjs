@@ -124,6 +124,20 @@ test('supabase preflight: use, restore, create, share, or say why not', async ()
   // Full and nothing to share: a plain reason.
   t = run({ 'GET /v1/organizations': [{ id: 'o1' }], 'GET /v1/projects': [], 'POST /v1/projects': full });
   await assert.rejects(t.go(), /最多 2 個專案/);
+  // An app that already has its project: a token limited to that project is enough (it cannot
+  // list organizations), and nothing else about the account is asked.
+  const noOrgs = Error('api.supabase.com/v1/organizations → HTTP 403：Missing required permission(s): organizations_read');
+  t = run({ 'GET /v1/projects/aaa': P('aaa', 'shop', 'ACTIVE_HEALTHY'), 'GET /v1/organizations': noOrgs });
+  assert.deepEqual(await t.go({ known: 'aaa' }), { ref: 'aaa', reused: '' });
+  assert.deepEqual(t.calls, ['GET /v1/projects/aaa']);
+  // Its project is paused or cannot be seen: the full look follows, and says what is wrong.
+  t = run({ 'GET /v1/projects/bbb': P('bbb', 'old', 'INACTIVE'), 'GET /v1/organizations': [{ id: 'o1' }], 'GET /v1/projects': list });
+  assert.deepEqual(await t.go({ known: 'bbb' }), { ref: 'bbb', reused: '' });
+  assert.ok(t.calls.includes('POST /v1/projects/bbb/restore'));
+  t = run({ 'GET /v1/projects/aaa': Error('x → HTTP 404：not found'), 'GET /v1/organizations': noOrgs });
+  await assert.rejects(t.go({ known: 'aaa' }), /Missing required permission\(s\): organizations_read/);
+  t = run({ 'GET /v1/projects/aaa': Error('x → HTTP 401：Invalid access token') });
+  await assert.rejects(t.go({ known: 'aaa' }), /Supabase Token 不能用（HTTP 401：Invalid access token）/);
   // No organization yet: one is made first.
   t = run({ 'GET /v1/organizations': [], 'GET /v1/projects': [], 'POST /v1/organizations': { id: 'o9' }, 'POST /v1/projects': { id: 'new' } });
   assert.deepEqual(await t.go(), { ref: 'new', reused: '' });
