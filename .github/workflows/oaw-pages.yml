@@ -1,5 +1,8 @@
 name: OAW pages
 # Republishes the LIFF page when it changes.
+# An update (a push that changes liff/version.json) is not published here: the page and the
+# app behind it must change together, so "OAW setup" publishes the page after the app has
+# been updated. If that fails, the page stays on the version that still matches the app.
 on:
   push:
     branches: [main]
@@ -22,8 +25,22 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/upload-pages-artifact@v3
+        with:
+          fetch-depth: 0
+      - id: kind
+        name: Is this push an update?
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          changed() { git diff --name-only "$BEFORE" HEAD 2>/dev/null || git diff --name-only HEAD~1 HEAD 2>/dev/null; }
+          if [ "${{ github.event_name }}" = "push" ] && changed | grep -qx 'liff/version.json'; then
+            echo "update=true" >> "$GITHUB_OUTPUT"
+            echo "An update: OAW setup publishes the page once the app is updated."
+          fi
+      - if: steps.kind.outputs.update != 'true'
+        uses: actions/upload-pages-artifact@v3
         with:
           path: liff
-      - id: deployment
+      - if: steps.kind.outputs.update != 'true'
+        id: deployment
         uses: actions/deploy-pages@v4
