@@ -1,0 +1,15 @@
+/* ?view=quiz — 專注模式 */
+.quiz { display: grid; gap: 12px; }
+.quiz h1 { margin: 0; }
+.quiz-rules { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; line-height: 1.7; }
+.quiz-banner { margin: 0; background: #fff4d6; color: #7a5200; border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 700; }
+.quiz-hit { margin: 0; background: #fde8ee; color: #9b1c3a; border-radius: 12px; padding: 10px 12px; font-weight: 700; }
+.quiz-count { margin: 0; color: #6b6a8c; font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.quiz-opts { display: grid; gap: 8px; }
+.quiz-opt { display: flex; gap: 10px; align-items: baseline; text-align: left; font: inherit; color: inherit; background: #f1f3ff; border: 1px solid #c9cef2; border-radius: 14px; padding: 12px; cursor: pointer; }
+.quiz-opt b { flex: none; color: #5866d6; }
+.quiz-opt span { overflow-wrap: anywhere; }
+.quiz-opt:disabled { opacity: .55; }
+.quiz-opt:focus-visible { outline: 3px solid #2b2a4a; outline-offset: 2px; }
+.quiz-right { border-left: 6px solid #5fbfa8; }
+.quiz-wrong { border-left: 6px solid #e0627f; }

@@ -231,7 +231,7 @@ export async function runJob(name: string, orbs: Orb[], owner: string, line: Lin
   const orb = orbs.find((o) => o.slot === job.slot && o.on);
   if (job.kind === 'studyq' || job.kind === 'studyr') {
     const on = orb?.targets.includes('me') && orb.pieces.some((p) => p.id === job.piece && p.type === 'study' && p.params);
-    return on && owner ? studyJob(job.kind, owner, line) : 'gone';
+    return on && owner ? studyJob(job.kind, owner, line, orb!.pieces.find((p) => p.id === job.piece)?.params?.focus === true) : 'gone';
   }
   const piece = orb?.pieces.find((p) => p.id === job.piece && p.type === job.kind && p.params);
   if (!orb || !piece || !owner) return 'gone';

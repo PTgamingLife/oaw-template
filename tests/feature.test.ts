@@ -28,7 +28,7 @@ test('features turn into the building blocks the runtime runs, with every settin
   assert.ok(pieces.every((p) => p.params));
   assert.deepEqual(pieces[2].params, { time: '07:00', show: 'calendar', day: 'today', say: '', days: '', cheer: '' });
   assert.deepEqual(pieces[3].params, { time: '15:00', show: 'calendar', day: '', say: '該喝水了', days: 'weekdays', cheer: '加油！' });
-  assert.deepEqual(pieces[5].params, { time: '21:00', review: '07:30' });
+  assert.deepEqual(pieces[5].params, { time: '21:00', review: '07:30', focus: true });
   // The blocks survive the orb's own cleaning (what is stored is what runs).
   const orb = cleanOrb({ name: 'x', on: true, targets: ['me'], pieces, links: [] }, 1, []);
   assert.deepEqual(orb.pieces.map((p) => p.params), pieces.map((p) => p.params));

@@ -74,9 +74,9 @@ test('a course from the AI service is checked again; a day without usable questi
 test('the 學習 piece: default times, own chat only, an evening and a morning job', async () => {
   const { cleanParams, explainPiece, localIssues } = await import('../template/supabase/functions/_shared/orb-model.ts');
   const { cronJobs, parseJob } = await import('../template/supabase/functions/_shared/orb-logic.ts');
-  assert.deepEqual(cleanParams('study', {}), { time: '21:00', review: '07:30' });
-  assert.deepEqual(cleanParams('study', { time: '22:15', review: '06:00' }), { time: '22:15', review: '06:00' });
-  assert.deepEqual(cleanParams('study', { time: '25:00', review: 'early' }), { time: '21:00', review: '07:30' });
+  assert.deepEqual(cleanParams('study', {}), { time: '21:00', review: '07:30', focus: false });
+  assert.deepEqual(cleanParams('study', { time: '22:15', review: '06:00', focus: true }), { time: '22:15', review: '06:00', focus: true });
+  assert.deepEqual(cleanParams('study', { time: '25:00', review: 'early' }), { time: '21:00', review: '07:30', focus: false });
   const piece = { id: 2, type: 'study', text: '每晚考我', x: 0.5, y: 0.5, params: { time: '21:00', review: '07:30' } } as any;
   const orb = { slot: 1, name: '學習', target: 'me', targets: ['me'], on: true, face: '', template: '', persona: '', pieces: [piece], links: [] } as any;
   assert.match(explainPiece(piece, orb), /每天 21:00 考當天的題目，隔天 07:30 複習/);

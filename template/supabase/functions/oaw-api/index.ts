@@ -30,6 +30,7 @@ import { dailyAction } from '../_shared/daily.ts';
 import { fitResult } from '../_shared/fit.ts';
 import { divineAction } from '../_shared/divine.ts';
 import { studyEdit, studyView } from '../_shared/study.ts';
+import { quizAction } from '../_shared/study-focus.ts';
 import { decodeJpeg, designChat, designImage, designOpen, designUpload, jpegSize } from '../_shared/design.ts';
 import { validateConfig } from '../_shared/logic.ts';
 import { db, T } from '../_shared/store.ts';
@@ -293,6 +294,12 @@ Deno.serve(async (req) => {
       );
       if (!mine) await line.call(`/v2/bot/user/${user.sub}/richmenu`, undefined, 'DELETE').catch(() => null);
       return respond({ ok: true, richMenuId: id });
+    }
+    if (['quiz_state', 'quiz_start', 'quiz_away', 'quiz_answer'].includes(body.action)) {
+      // 專注模式: the quiz page. Looking and answering need an unlocked owner, never the PIN.
+      if (!isOwner) return respond({ error: 'owner_only' }, 403);
+      await guardOwner(user.sub, false);
+      return respond(await quizAction(body.action, body));
     }
     if (['study_view', 'study_delete', 'study_flag'].includes(body.action)) {
       if (!isOwner) return respond({ error: 'owner_only' }, 403);

@@ -181,7 +181,7 @@ export function compile(features: Feature[]): Piece[] {
         for (const r of c.items as Reminder[]) add('push', `提醒：${r.say}`, { time: r.time, say: r.say, days: r.days === 'all' ? '' : r.days, cheer: r.cheer });
         break;
       case 'study':
-        add('study', '考試學習', { time: c.quiz, review: c.review });
+        add('study', '考試學習', { time: c.quiz, review: c.review, focus: c.focus });
         break;
       case 'free':
         for (const p of c.pieces as Piece[]) if (p.params && id < (n + 1) * 20 + 19) out.push({ ...p, id: ++id });

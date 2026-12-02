@@ -130,7 +130,8 @@ export function cleanParams(type: PieceType, p: any): Record<string, unknown> | 
       return {}; // replies to every message in this conversation
     case 'study':
       // Evening quiz and next-morning review of the material the owner uploads.
-      return { time: hhmm(p.time) || '21:00', review: hhmm(p.review) || '07:30' };
+      // focus: 專注模式, the quiz is taken on a page that adds questions when it is left.
+      return { time: hhmm(p.time) || '21:00', review: hhmm(p.review) || '07:30', focus: p.focus === true };
     case 'divine':
       return {}; // 今日一卦 has no settings
   }
