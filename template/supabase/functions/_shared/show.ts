@@ -34,11 +34,14 @@ async function tabsOf(orb: Orb, sources: string[]) {
   return [];
 }
 
-async function notes(sources: string[]) {
-  const { data } = await db
+/** Recent records of these conversations; `kinds` keeps only those kinds (all when omitted). */
+async function notes(sources: string[], kinds?: string[]) {
+  let q = db
     .from(T('records'))
     .select('id,kind,day,time,title,amount,done,note,created_at')
-    .in('source_id', sources)
+    .in('source_id', sources);
+  if (kinds) q = q.in('kind', kinds);
+  const { data } = await q
     .gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString())
     .order('created_at', { ascending: false })
     .limit(80);
@@ -127,7 +130,8 @@ async function featurePage(orb: Orb, features: Feature[], sources: string[], own
   if (f.key === 'todo' || f.key === 'memo') {
     if (Number.isSafeInteger(body.id) && typeof body.done === 'boolean')
       await db.from(T('records')).update({ done: body.done }).eq('id', body.id).in('source_id', sources).eq('kind', 'todo');
-    return { ...head, face: 'notes', template: f.key === 'todo' ? 'todo' : f.cfg.layout, notes: await notes(sources) };
+    // 待辦 shows to-dos; 備忘 shows what was noted down, not the events, expenses and to-dos that have pages of their own.
+    return { ...head, face: 'notes', template: f.key === 'todo' ? 'todo' : f.cfg.layout, notes: await notes(sources, f.key === 'todo' ? ['todo'] : ['life']) };
   }
   // 卜卦 and 學習 have pages of their own: this tab leads there.
   if (f.key === 'divine') return { ...head, face: 'link', link: { title: '今日一卦', text: '心裡默想今天最在意的一件事，點 6 次龜殼成卦。一天只占一卦，不用 AI 額度。', label: '開始卜卦', view: 'divine' } };
