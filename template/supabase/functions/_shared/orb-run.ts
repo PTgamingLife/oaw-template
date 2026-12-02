@@ -5,6 +5,7 @@ import { answerAll, callWord, eventLine, upcomingEvents } from './groups.ts';
 import { mentionRest } from './group-intent.ts';
 import { orbFor, parseJob, pieceOf, pushTwin, tallyText, tallyTotals, windowStart } from './orb-logic.ts';
 import { FACE_NAME, type Orb, type Piece } from './orb-model.ts';
+import { pageOfWord } from './feature-model.ts';
 import { personaFor } from './persona.ts';
 import { studyJob } from './study.ts';
 import { eventsCard } from './event-card.ts';
@@ -168,17 +169,16 @@ export async function orbText(
   // 指令: the cue alone shows that orb's own page; the cue followed by a request goes to the AI.
   // Several orbs may serve this conversation, each with its own cue.
   const parts: Orb[] = (orb as Orb & { parts?: Orb[] }).parts ?? [orb];
-  const cues = parts.flatMap((o) => {
-    const c = pieceOf(o, 'command');
-    return c ? [{ o, c }] : [];
-  });
+  // An orb of features has one 指令詞 per feature; an older orb has a single 指令.
+  const cues = parts.flatMap((o) => (o.features ? o.pieces.filter((p) => p.type === 'command' && p.params) : [pieceOf(o, 'command')].filter(Boolean)).map((c) => ({ o, c: c! })));
   const hit = cues.find((x) => text === x.c.params!.word);
   if (hit) {
     const { o, c } = hit;
     const liff = env('LIFF_URL');
-    const page =
-      o.face && liff ? { label: `打開${FACE_NAME[o.face]}`, uri: `${liff}?view=show&slot=${o.slot}` } : undefined;
-    const show = o.face === 'calendar' ? 'calendar' : o.face ? 'summary' : String(c.params!.show);
+    // A feature's word opens that feature's own page of the orb.
+    const tab = o.features ? pageOfWord(o.features, String(c.params!.word)) : null;
+    const page = !liff ? undefined : tab ? { label: `打開${tab.label}`, uri: `${liff}?view=show&slot=${o.slot}&tab=${tab.key}` } : o.face && !o.features ? { label: `打開${FACE_NAME[o.face]}`, uri: `${liff}?view=show&slot=${o.slot}` } : undefined;
+    const show = o.features ? String(c.params!.show) : o.face === 'calendar' ? 'calendar' : o.face ? 'summary' : String(c.params!.show);
     await bump(K.cue(o.slot));
     if ((o.face === 'stats' || c.params!.show === 'stats') && stats) await tally();
     else await reply((await viewCard(show, sourceId, false, owner, page))!);

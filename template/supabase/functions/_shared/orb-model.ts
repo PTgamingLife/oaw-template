@@ -2,6 +2,7 @@
 // bound groups — and a conversation may be served by several orbs. An orb holds puzzle pieces (fixed building blocks). The owner describes each piece in plain
 // words; Aprico's AI turns the words into `params` (never code). This file is pure: shapes,
 // validation, the default orb, local checks and the menu buttons. Testable with Node.
+import { cleanFeatures, type Feature } from './feature-model.ts';
 
 // 'record' is 「記錄整理」: what to keep and how the nightly run files it. Until 2026.12.29 these
 // were two pieces (record + organize); mergeOrganize() folds saved ones together.
@@ -55,6 +56,9 @@ export type Orb = {
   persona: string; // this conversation's own 性格; '' = use the shared one
   pieces: Piece[];
   links: [number, number][];
+  // 功能拼圖 (since 2027.02): what the owner placed; `pieces` are made from them. Absent on an
+  // orb saved before, which keeps running on its own pieces until the owner saves it again.
+  features?: Feature[];
 };
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -192,7 +196,9 @@ export function cleanOrb(v: any, slot: number, groups: string[]): Orb {
       },
     ];
   });
-  if (pieces.filter((p) => p.type === 'command').length > 1) throw Error('orb_one_command');
+  // An orb of features has one 指令詞 per feature; an older orb takes a single 指令.
+  const features = Array.isArray(v.features) ? cleanFeatures(v.features) : null;
+  if (!features && pieces.filter((p) => p.type === 'command').length > 1) throw Error('orb_one_command');
   const links: [number, number][] = [];
   for (const l of Array.isArray(merged.links) ? merged.links : []) {
     const [a, b] = Array.isArray(l) ? l : [];
@@ -214,6 +220,7 @@ export function cleanOrb(v: any, slot: number, groups: string[]): Orb {
     persona: str(v.persona, PERSONA_MAX),
     pieces,
     links: links.slice(0, 40),
+    ...(features ? { features } : {}),
   };
 }
 

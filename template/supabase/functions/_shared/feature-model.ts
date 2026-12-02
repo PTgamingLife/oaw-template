@@ -129,6 +129,9 @@ export function pagesOf(features: Feature[]) {
   });
 }
 
+/** The page that belongs to a feature's 指令詞 (the word opens it), or null. */
+export const pageOfWord = (features: Feature[], w: string) => pagesOf(features.filter((f) => f.cfg.word === w))[0] ?? null;
+
 /**
  * The building blocks the runtime runs for these features. Ids are stable: feature n (1–3)
  * uses n×20+1 … n×20+19, so a scheduled job keeps pointing at the same thing after an edit

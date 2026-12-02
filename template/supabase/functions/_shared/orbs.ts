@@ -20,6 +20,7 @@ import {
   type Orb,
 } from './orb-model.ts';
 import { cronAt, cronJobs, organizeTime } from './orb-logic.ts';
+import { cleanFeatures, compile, featureIssues, fromLegacy, organizeNotice, pagesOf, FEATURE_NAME, FEATURE_PAGE, FEATURE_WHERE, type Feature } from './feature-model.ts';
 import { orbHints, orbSteps } from './orb-steps.ts';
 import { cleanReview } from './review-model.ts';
 import { DEFAULT_PERSONA } from './persona.ts';
@@ -99,9 +100,29 @@ export async function syncCron(orbs: Orb[]) {
   return !error;
 }
 
+/** The first page of an orb of features, as the older `face` and layout (the LINE menu reads them). */
+function faceOf(features: Feature[]): { face: Orb['face']; template: string } {
+  const f = features.find((x) => pagesOf([x]).length);
+  if (f?.key === 'calendar') return { face: 'calendar', template: 'month' };
+  if (f?.key === 'money') return { face: 'stats', template: f.cfg.layout };
+  if (f?.key === 'tally') return { face: 'stats', template: f.cfg.layout };
+  if (f?.key === 'todo') return { face: 'notes', template: 'todo' };
+  if (f?.key === 'memo') return { face: 'notes', template: f.cfg.layout };
+  if (f?.key === 'free' && f.cfg.face) return { face: f.cfg.face, template: f.cfg.template };
+  return { face: '', template: '' };
+}
+/** What the orb page shows for one orb: its features (an older orb is shown converted). */
+const boardOf = (o: Orb) => {
+  const features = o.features ?? fromLegacy(o);
+  return { features, converted: !o.features && o.pieces.length > 0, pages: pagesOf(features), issues: featureIssues(features, o.targets) };
+};
+
 async function view(orbs: Orb[]) {
   return {
     orbs,
+    // 功能拼圖: per orb, what is placed; and the catalogue the page draws its tray from.
+    boards: Object.fromEntries(orbs.filter((o) => o.slot <= 3).map((o) => [o.slot, boardOf(o)])),
+    catalog: Object.keys(FEATURE_NAME).map((key) => ({ key, name: (FEATURE_NAME as any)[key], where: (FEATURE_WHERE as any)[key], page: (FEATURE_PAGE as any)[key] ?? '' })),
     // 性格: the built-in text, and the owner's shared edit ('' = never edited, follows updates).
     persona: { default: DEFAULT_PERSONA, shared: await sharedPersona() },
     buttons: menuButtons(orbs),
@@ -187,9 +208,23 @@ export async function orbAction(action: string, body: any, requestId: string) {
     await put(made);
     return { ...(await view(orbs)), timed: await syncCron(orbs) };
   }
+  if (action === 'orb_features') {
+    // 功能拼圖: the whole orb as the owner arranged it. Nothing here asks the AI: the features'
+    // forms are complete, and they are turned into the blocks the runtime runs. `on` lights the
+    // orb when nothing stops it; otherwise it is saved unlit and the page says what is missing.
+    const old = orbs[at];
+    const features = cleanFeatures(body.features);
+    // 自由設定's blocks come from the AI (or an older orb); the page cannot hand in its own.
+    const kept = (old.features ?? fromLegacy(old)).find((f) => f.key === 'free');
+    for (const f of features) if (f.key === 'free') f.cfg.pieces = kept && kept.cfg.text === f.cfg.text ? kept.cfg.pieces : [];
+    const draft = cleanOrb({ ...old, name: body.name ?? old.name, targets: body.targets, target: undefined, persona: body.persona ?? old.persona, features, pieces: compile(features), links: [], ...faceOf(features) }, slot, groups);
+    const issues = featureIssues(features, draft.targets);
+    await put({ ...draft, on: body.on === true && !issues.length });
+    return { ...(await view(orbs)), issues, notice: organizeNotice(features), timed: await syncCron(orbs) };
+  }
   if (action === 'orb_toggle') {
     const orb = orbs[at];
-    if (body.on === true && !orbReady(orb, orbs)) throw Error('orb_not_ready');
+    if (body.on === true && (orb.features ? featureIssues(orb.features, orb.targets).length > 0 : !orbReady(orb, orbs))) throw Error('orb_not_ready');
     await put({ ...orb, on: body.on === true });
     return { ...(await view(orbs)), timed: await syncCron(orbs) };
   }
