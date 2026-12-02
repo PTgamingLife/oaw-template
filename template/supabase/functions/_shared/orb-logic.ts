@@ -43,9 +43,11 @@ export const pieceOf = (orb: Orb | null, type: Piece['type']) =>
   orb?.pieces.find((p) => p.type === type && p.params) ?? null;
 
 /** Taipei HH:MM → a daily pg_cron expression in UTC. */
-export function cronAt(hhmm: string) {
+export function cronAt(hhmm: string, days = '') {
   const [h, m] = hhmm.split(':').map(Number);
-  return `${m} ${(h + 16) % 24} * * *`;
+  // Before 08:00 in Taipei it is still the day before in UTC, so the weekdays move back one.
+  const dow = (list: number[]) => list.map((d) => (h < 8 ? (d + 6) % 7 : d)).sort().join(',');
+  return `${m} ${(h + 16) % 24} * * ${days === 'weekdays' ? dow([1, 2, 3, 4, 5]) : days === 'weekend' ? dow([0, 6]) : '*'}`;
 }
 
 /**
@@ -82,7 +84,7 @@ export function cronJobs(orbs: Orb[], daily: Daily | null = null, reviewTime = '
     for (const p of o.pieces) {
       if (!p.params) continue;
       if (p.type === 'push')
-        jobs.push({ name: `push-${o.slot}-${p.id}`, cron: cronAt(String(p.params.time)) });
+        jobs.push({ name: `push-${o.slot}-${p.id}`, cron: cronAt(String(p.params.time), String(p.params.days ?? '')) });
       if (p.type === 'stats' && p.params.close)
         jobs.push({ name: `stats-${o.slot}-${p.id}`, cron: cronAt(String(p.params.close)) });
       // 學習: the evening quiz and the next-morning review.

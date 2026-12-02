@@ -21,7 +21,7 @@ test('a new account has orb 1 lit, ready, and one menu button from its 指令 pi
 
 test('piece params are cleaned and required values are enforced', () => {
   assert.equal(cleanParams('push', { time: '9點', show: 'calendar' }), null);
-  assert.deepEqual(cleanParams('push', { time: '21:00', show: 'hack' }), { time: '21:00', show: 'calendar', day: '', say: '' });
+  assert.deepEqual(cleanParams('push', { time: '21:00', show: 'hack' }), { time: '21:00', show: 'calendar', day: '', say: '', days: '', cheer: '' });
   assert.equal(cleanParams('push', { time: '07:00', day: 'tomorrow' })?.day, 'tomorrow');
   assert.equal(cleanParams('command', { word: ' ' }), null);
   assert.deepEqual(cleanParams('command', { word: '行 事 曆', show: 'list' }), { word: '行事曆', show: 'list' });
@@ -167,7 +167,7 @@ test('顯示介面: one face per orb, layouts limited to the list, old orbs upgr
   );
   assert.equal(old.face, 'calendar');
   assert.deepEqual(old.pieces.map((p) => p.type), ['record', 'push', 'command']);
-  assert.deepEqual(old.pieces[1].params, { time: '07:00', show: 'calendar', day: 'today', say: '' });
+  assert.deepEqual(old.pieces[1].params, { time: '07:00', show: 'calendar', day: 'today', say: '', days: '', cheer: '' });
   assert.equal(old.pieces[2].params?.word, '小秘');
 });
 

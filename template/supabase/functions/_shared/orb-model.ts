@@ -89,6 +89,9 @@ export function cleanParams(type: PieceType, p: any): Record<string, unknown> | 
             show: pick(p.show, VIEWS, 'calendar'),
             day: pick(p.day, ['', 'today', 'tomorrow'] as const, ''),
             say: str(p.say, 200),
+            // 固定提醒: which days ('' = every day), and the line said when 收到了 is pressed.
+            days: pick(p.days, ['', 'weekdays', 'weekend'] as const, ''),
+            cheer: str(p.cheer, 60),
           }
         : null;
     }
