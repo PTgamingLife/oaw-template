@@ -15,10 +15,9 @@ export const FORMS = {
     word: '在這個對話說這個詞，秘書會傳接下來的行程，並附上打開行事曆頁面的按鈕。後面接問題（例如「行事曆 週五有空嗎」）會由 AI 回答。它不是用來整理的，要馬上整理請說「整理」。' },
   money: { color: '#5fbfa8', edge: 'puzzle', fields: [ORGANIZE, S('layout', '版型', [['total', '本月總額'], ['trend', '最近 7 天']]), X('word', '指令詞')],
     word: '說這個詞，秘書會傳這個月花了多少，並附上打開記帳頁面的按鈕。要馬上把剛說的花費整理進去，請說「整理」。' },
-  todo: { color: '#f0b060', edge: 'zig', fields: [ORGANIZE, O('morning', '早上把清單傳給我', true), O('who', '群組裡記下是誰交辦的'), X('word', '指令詞')],
-    word: '說這個詞，秘書會傳還沒完成的待辦，並附上打開待辦頁面的按鈕（在頁面上勾完成）。' },
-  memo: { color: '#a78bfa', edge: 'cloud', fields: [ORGANIZE, S('layout', '版型', [['wall', '卡片牆'], ['list', '清單'], ['timeline', '今天的時間軸']]), X('word', '指令詞')],
-    word: '說這個詞，秘書會傳最近記下的事，並附上打開備忘錄頁面的按鈕。' },
+  todo: { color: '#f0b060', edge: 'zig', fields: [ORGANIZE, S('layout', '版型', [['wall', '筆記牆'], ['list', '列表'], ['timeline', '今天的時間軸']]), O('morning', '早上把待辦傳給我', true), O('who', '群組裡記下是誰交辦的'), X('word', '指令詞')],
+    tip: '要做的事和想記下的事放在同一頁。在頁面上長按一則就收進庫存，按「庫存」可以看到、長按再拿回來。',
+    word: '說這個詞，秘書會傳還沒收進庫存的待辦，並附上打開待辦備忘頁面的按鈕。' },
   tally: { color: '#f09ab4', edge: 'steps', fields: [X('subject', '統計什麼', 30), T('close', '每天幾點截止'), S('dedupe', '同一個人說了兩次', [['last', '以最後一次為準'], ['sum', '全部加起來']]), S('layout', '版型', [['detail', '每人明細'], ['rank', '數量排行']])] },
   notice: { color: '#9aa0c3', edge: 'chevron', fields: [], tip: '在個人對話說「發到群組：內容」，秘書會先給你看，按確認才發到這個群組。沒有需要設定的地方。' },
   divine: { color: '#a78bfa', edge: 'ripple', fields: [X('word', '指令詞')], tip: '一天一卦，不用 AI 額度。', word: '說這個詞，秘書會傳今天的卜卦頁面。' },
@@ -38,8 +37,7 @@ const DAYS = [['all', '每天'], ['weekdays', '週一到週五'], ['weekend', '�
 const FRESH = {
   calendar: { organize: '21:00', morning: { on: true, time: '07:00' }, night: { on: true, time: '21:00' }, word: '行事曆' },
   money: { organize: '21:00', layout: 'total', word: '帳' },
-  todo: { organize: '21:00', morning: { on: true, time: '08:00' }, who: true, word: '待辦' },
-  memo: { organize: '21:00', layout: 'wall', word: '備忘' },
+  todo: { organize: '21:00', layout: 'list', morning: { on: true, time: '08:00' }, who: true, word: '待辦' },
   tally: { subject: '便當', close: '11:00', dedupe: 'last', layout: 'detail' },
   notice: {}, divine: { word: '卜卦' },
   remind: { items: [{ say: '該喝水了', time: '15:00', days: 'all', cheer: '' }] },
@@ -208,7 +206,7 @@ export async function featureBoard(ui, getState, slot, done, suggested = null) {
       el.addEventListener('contextmenu', (e) => (e.preventDefault(), menu(f, i)));
       return h('div', { class: 'b-slot' }, el);
     });
-    const chips = getState().catalog.filter(fitsHere).map((c) => {
+    const chips = getState().catalog.filter((c) => FORMS[c.key] && fitsHere(c)).map((c) => {
       const chip = h('button', { class: 'b-chip', type: 'button', style: `background:${FORMS[c.key].color}`, ...(full || cur.features.some((f) => f.key === c.key) ? { disabled: '' } : {}) }, `＋ ${c.name}`);
       chip.addEventListener('click', () => (cur.features.push({ key: c.key, cfg: structuredClone(FRESH[c.key]) }), touch()));
       return chip;

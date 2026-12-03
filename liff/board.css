@@ -29,7 +29,7 @@
 #orbs-stage .b-two { display: flex; align-items: center; gap: 10px; }
 #orbs-stage .b-two label { flex: 1; }
 #orbs-stage .b-two input[type=time] { width: 130px; flex: none; }
-#orbs-stage .b-switch { width: 22px; height: 22px; accent-color: #5866d6; flex: none; }
+#orbs-stage .b-switch, #orbs-stage .sheet input.b-switch { width: 22px; height: 22px; padding: 0; margin: 0; accent-color: #5866d6; flex: none; }
 #orbs-stage .b-help { font-weight: 400; font-size: 12px; color: #6b6a8c; line-height: 1.6; }
 #orbs-stage .b-warn { background: #fff4d6; color: #7a5200; border-radius: 14px; padding: 10px 12px; font-size: 13px; display: grid; gap: 4px; text-align: left; }
 #orbs-stage .b-rems { display: grid; gap: 10px; }

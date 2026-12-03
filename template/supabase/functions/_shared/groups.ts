@@ -366,6 +366,7 @@ export async function ownerGroupSend(
           .from(T('records'))
           .select('title')
           .eq('kind', 'todo')
+          .eq('archived', false)
           .eq('source_id', gid)
           .gte('created_at', new Date(Date.now() - 14 * 86400000).toISOString())
           .order('created_at', { ascending: false })

@@ -34,12 +34,19 @@ async function tabsOf(orb: Orb, sources: string[]) {
   return [];
 }
 
-async function notes(sources: string[]) {
-  const { data } = await db
+/**
+ * Recent records of these conversations. `kinds` keeps only those kinds (all when omitted);
+ * `stash` true reads the 庫存 (archived) ones, false the others, over a longer span.
+ */
+async function notes(sources: string[], kinds?: string[], stash?: boolean) {
+  let q = db
     .from(T('records'))
     .select('id,kind,day,time,title,amount,done,note,created_at')
-    .in('source_id', sources)
-    .gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString())
+    .in('source_id', sources);
+  if (kinds) q = q.in('kind', kinds);
+  if (stash !== undefined) q = q.eq('archived', stash);
+  const { data } = await q
+    .gte('created_at', new Date(Date.now() - (stash ? 365 : 30) * 86400000).toISOString())
     .order('created_at', { ascending: false })
     .limit(80);
   return (data ?? []).map((r: any) => ({
@@ -124,10 +131,14 @@ async function featurePage(orb: Orb, features: Feature[], sources: string[], own
   const head = { slot: orb.slot, name: orb.name, faceName: tab.label, tabs, tab: tab.key };
   if (f.key === 'calendar') return { ...head, face: 'calendar', template: 'month' };
   if (f.key === 'money') return { ...head, face: 'stats', template: f.cfg.layout, full: true, subject: '', canCount: false, measures: [], tally: null, tallyNote: '', money: await money(sources) };
-  if (f.key === 'todo' || f.key === 'memo') {
-    if (Number.isSafeInteger(body.id) && typeof body.done === 'boolean')
-      await db.from(T('records')).update({ done: body.done }).eq('id', body.id).in('source_id', sources).eq('kind', 'todo');
-    return { ...head, face: 'notes', template: f.key === 'todo' ? 'todo' : f.cfg.layout, notes: await notes(sources) };
+  if (f.key === 'todo') {
+    // 待辦備忘: to-dos and what was noted down (events and expenses have pages of their own).
+    // A long press moves one to 庫存 and back; the page shows either the 庫存 or the rest.
+    const KINDS = ['todo', 'life'];
+    if (Number.isSafeInteger(body.id) && typeof body.archived === 'boolean')
+      await db.from(T('records')).update({ archived: body.archived }).eq('id', body.id).in('source_id', sources).in('kind', KINDS);
+    const stash = body.stash === true;
+    return { ...head, face: 'notes', template: f.cfg.layout, mixed: true, stash, notes: await notes(sources, KINDS, stash) };
   }
   // 卜卦 and 學習 have pages of their own: this tab leads there.
   if (f.key === 'divine') return { ...head, face: 'link', link: { title: '今日一卦', text: '心裡默想今天最在意的一件事，點 6 次龜殼成卦。一天只占一卦，不用 AI 額度。', label: '開始卜卦', view: 'divine' } };
