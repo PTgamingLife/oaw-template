@@ -26,7 +26,8 @@ export const FORMS = {
     tip: '只有出題那一次會用到 AI 額度，之後每天考試都不再扣。', word: '說這個詞，再傳教材檔（.txt 或 Word），秘書就會開始出題。它是用來「交教材」的，不是用來看題目；每天的題目會在你設定的時間自己傳來。' },
   free: { color: '#2b2a4a', edge: 'notch', fields: [], free: true },
 };
-const svg = (w, d) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${w}' height='12' viewBox='0 0 ${w} 12'%3E%3Cpath d='${d}'/%3E%3C/svg%3E")`;
+// A piece's lower edge, drawn in its own colour (a background, not a mask: iOS LINE sometimes painted masked pieces only half).
+const svg = (w, d, color) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${w}' height='12' viewBox='0 0 ${w} 12'%3E%3Cpath fill='${color.replace('#', '%23')}' d='${d}'/%3E%3C/svg%3E")`;
 const EDGES = {
   wave: [40, 'M0 0H40V5Q30 12 20 5T0 5Z'], zig: [20, 'M0 0H20V2L10 12L0 2Z'], cloud: [28, 'M0 0H28V3A14 9 0 0 1 0 3Z'], puzzle: [72, 'M0 0H72V2H48C60 15 12 15 24 2H0Z'],
   stamp: [20, 'M0 0H20V12H15A5 5 0 0 0 5 12H0Z'], steps: [24, 'M0 0H24V12H12V5H0Z'], chevron: [48, 'M0 0H48V3L24 12L0 3Z'], drip: [32, 'M0 0H32V3H22V8A6 4 0 0 1 10 8V3H0Z'],
@@ -200,7 +201,7 @@ export async function featureBoard(ui, getState, slot, done, suggested = null) {
     const full = cur.features.length >= 3;
     const placed = cur.features.map((f, i) => {
       const [tile, shape] = EDGES[FORMS[f.key].edge];
-      const el = h('button', { class: 'b-piece', type: 'button', style: `background:${FORMS[f.key].color};--edge:${svg(tile, shape)};--tile:${tile}px`, 'aria-label': `${names[f.key]}，長按或點一下打開選單` },
+      const el = h('button', { class: 'b-piece', type: 'button', style: `background-color:${FORMS[f.key].color};--edge:${svg(tile, shape, FORMS[f.key].color)};--tile:${tile}px`, 'aria-label': `${names[f.key]}，長按或點一下打開選單` },
         h('b', {}, names[f.key]), h('small', {}, summaryOf(f)), h('span', { class: 'b-dots', 'aria-hidden': 'true' }, '⋯'));
       el.addEventListener('click', () => menu(f, i));
       el.addEventListener('contextmenu', (e) => (e.preventDefault(), menu(f, i)));
