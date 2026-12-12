@@ -15,7 +15,7 @@ import { noticeCard, quotaCard } from '../_shared/onboarding.ts';
 import { autoSend } from '../_shared/links.ts';
 import { loadOrbs, syncCron } from '../_shared/orbs.ts';
 import { organiseHold, runMorning, runNight } from '../_shared/daily.ts';
-import { outwardDigest } from '../_shared/outward.ts';
+import { outwardDigest, secretaryPaused } from '../_shared/outward.ts';
 import { orbClaims, orbFor, pieceOf } from '../_shared/orb-logic.ts';
 import { runJob } from '../_shared/orb-run.ts';
 import { updateNotice } from '../_shared/update-notice.ts';
@@ -127,6 +127,8 @@ Deno.serve(async (req) => {
   const line = lineClient(await statelessToken(env('LINE_MSG_ID'), secret));
   // 領航者版 事業官方帳號: tonight's customer summary, sent to the owner's secretary account.
   if (job === 'outward') return json({ job, result: await outwardDigest().catch(() => 'failed') });
+  // Paused from Aprico's 會員中心: no 整理, reminders or 每日關心 until resumed.
+  if (await secretaryPaused()) return json({ job, skipped: 'paused' });
   if (job === 'review') return json({ job, result: await reviewJob(owner, line).catch(() => 'failed') });
   if (job === 'morning') return json({ job, result: await runMorning(owner, line).catch(() => 'failed') });
   if (job === 'night') return json({ job, result: await runNight(owner, line).catch(() => 'failed') });

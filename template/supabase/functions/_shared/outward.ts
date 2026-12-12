@@ -56,6 +56,15 @@ export async function apricoStatus(): Promise<any> {
   }
 }
 export const isOutward = async () => (await apricoStatus())?.outward === true;
+/**
+ * The owner paused this secretary in Aprico (會員中心 → 秘書設定 → 暫停個人 OA 的秘書): no replies,
+ * no 整理, no reminders until resumed. No answer from Aprico counts as not paused.
+ */
+export const secretaryPaused = async () => (await apricoStatus())?.secretaryPaused === true;
+export async function pausedNotice(reply: (...messages: unknown[]) => Promise<unknown>) {
+  if (!(await onceToday('paused-notice'))) return;
+  await reply(noticeCard('⏸️ 秘書暫停中', '你在 Aprico 會員中心暫停了這裡的秘書：不回覆、不整理、不傳提醒，資料都保留。要恢復請到 Aprico 會員中心 →「秘書設定」按「恢復個人 OA 的秘書」。'));
+}
 
 /** Save the default settings once, and take the secretary's timed jobs out of the database. */
 async function markOutward() {

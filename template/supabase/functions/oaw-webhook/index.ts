@@ -21,7 +21,7 @@ import { healthEnabled, healthChat } from '../_shared/health-chat.ts';
 import { applyProposal, healthSnapshot, settingsReply } from '../_shared/owner-settings.ts';
 import { privateSecretary, guardOwner, ownerLocked } from '../_shared/guard.ts';
 import { announceAsk, announcePostback } from '../_shared/announce.ts';
-import { outwardFollow, outwardText, outwardWelcome, welcomeOwner } from '../_shared/outward.ts';
+import { outwardFollow, outwardText, outwardWelcome, pausedNotice, secretaryPaused, welcomeOwner } from '../_shared/outward.ts';
 import { bindNamedGroup, groupPostback, groupText, ownerGroupSend } from '../_shared/groups.ts';
 import { gotIt } from '../_shared/persona.ts';
 import { loadOrbs, sharedPersona } from '../_shared/orbs.ts';
@@ -98,7 +98,7 @@ async function handleGroup(event: any, line: ReturnType<typeof lineClient>) {
     ]);
     return;
   }
-  if (!(await groupBound(groupId))) return;
+  if (!(await groupBound(groupId)) || (await secretaryPaused())) return; // paused from Aprico: nothing runs or is kept
   const orbs = await loadOrbs().catch(() => []);
   const orb = orbFor(orbs, groupId);
   if (orb) return void (await orbText(event, line, owner, orb, groupId, await sharedPersona()));
@@ -145,6 +145,7 @@ async function handle(event: any, line: ReturnType<typeof lineClient>) {
     );
     return;
   }
+  if (ownerNow && ownerNow === userId && (await secretaryPaused())) return void (await pausedNotice(reply)); // paused from Aprico
   if (event.type === 'postback') {
     const data = String(event.postback?.data ?? '');
     if (ownerNow === userId && data === 'link-send-ok') {
@@ -262,8 +263,7 @@ async function handle(event: any, line: ReturnType<typeof lineClient>) {
   if (health) return void (await reply(health));
   let intent = textIntent(event.message.text, config, owner === userId);
   // 秘書版 is private: a stranger gets one fixed card (no AI, nothing recorded), and the old
-  // menu keywords (營業時間…) are not answered. Connecting and binding still work, so the
-  // rightful owner can always get in.
+  // menu keywords (營業時間…) are not answered. Connecting and binding still work for the owner.
   if (!['connect', 'bind'].includes(intent.kind) && (owner !== userId || intent.kind === 'cell') && (await privateSecretary())) {
     if (owner !== userId) return void (await reply(privateCard()));
     intent = { kind: 'secretary' };
